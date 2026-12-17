@@ -1,0 +1,14 @@
+[
+  {"id":"en-natural-01","category":"Natural speaking","text":"I usually prefer to take my time when I explain something important. It helps me choose the right words, and it gives the person listening a chance to follow the idea."},
+  {"id":"en-natural-02","category":"Natural speaking","text":"This morning I opened the window, made a cup of coffee, and looked outside. The street was already busy, but the day still felt quiet and unhurried."},
+  {"id":"en-question-01","category":"Questions and conversation","text":"Have you ever noticed how a familiar place can feel completely different when you visit it at another time of day? I wonder why that happens."},
+  {"id":"en-natural-03","category":"Natural speaking","text":"There are a few things I would like to finish today. None of them is especially difficult, but I want to do them carefully instead of rushing through everything."},
+  {"id":"en-story-01","category":"Calm storytelling","text":"Beyond the last row of houses, a narrow path followed the river. The trees leaned over the water, and every now and then a leaf touched the surface and drifted away."},
+  {"id":"en-story-02","category":"Calm storytelling","text":"She placed the old photograph on the table and studied it for a moment. The people in the picture were smiling, although nobody could remember what had made them laugh."},
+  {"id":"en-suspense-01","category":"Suspense and mystery","text":"At first, the sound was so faint that I thought it had come from outside. Then it happened again, this time from the room at the end of the corridor."},
+  {"id":"en-suspense-02","category":"Suspense and mystery","text":"The envelope had no stamp, no return address, and no name on the front. Inside was a single sentence: Do not open the door tonight."},
+  {"id":"en-emotion-01","category":"Emotional expression","text":"I thought I had more time to say what mattered. Now the moment has passed, and all I can do is remember the things I should have said."},
+  {"id":"en-emotion-02","category":"Emotional expression","text":"For the first time in months, everything seemed to fall into place. I took a deep breath, smiled, and allowed myself to enjoy the moment."},
+  {"id":"en-dialogue-01","category":"Dialogue","text":"“You came back,” she said quietly. “I told you I would.” He looked toward the window. “And did you find what you were looking for?”"},
+  {"id":"en-dialogue-02","category":"Dialogue","text":"“Wait a minute. Are you saying the letter was here all along?” “Yes. Hidden in plain sight.” “Then we have been looking in the wrong place.”"}
+]
