@@ -1,6 +1,5 @@
 using System.Diagnostics;
 using System.IO;
-using System.Text.Json;
 using System.Windows;
 using System.Windows.Controls;
 using ContextVoiceReader.Models;
@@ -15,13 +14,16 @@ public partial class MainWindow : Window
     private List<RecordingPrompt> _prompts = [];
     private int _promptIndex;
     private string _language = "en";
+    private string _activeLanguage = "en";
+    private RecordingPrompt? _activePrompt;
     private string _activeRecordingPath = "";
 
     public MainWindow()
     {
         InitializeComponent();
         DataPathText.Text = _manifest.RootDirectory;
-        _recorder.LevelChanged += (_, level) => Dispatcher.Invoke(() => LevelText.Text = $"Input level: {level:P0}");
+        _recorder.LevelChanged += (_, args) =>
+            Dispatcher.Invoke(() => LevelText.Text = $"Input level: {args.Rms:P0}");
         _recorder.RecordingStopped += OnRecordingStopped;
         LoadPrompts();
     }
@@ -40,15 +42,15 @@ public partial class MainWindow : Window
     private void ShowPrompt()
     {
         if (_prompts.Count == 0) return;
-        var p = _prompts[_promptIndex];
+        var prompt = _prompts[_promptIndex];
         PromptCounter.Text = $"Prompt {_promptIndex + 1} / {_prompts.Count}";
-        PromptCategory.Text = p.Category;
-        PromptText.Text = p.Text;
+        PromptCategory.Text = prompt.Category;
+        PromptText.Text = prompt.Text;
     }
 
     private void NextPrompt_Click(object sender, RoutedEventArgs e)
     {
-        if (_prompts.Count == 0) return;
+        if (_recorder.IsRecording || _prompts.Count == 0) return;
         _promptIndex = (_promptIndex + 1) % _prompts.Count;
         ShowPrompt();
     }
@@ -58,8 +60,9 @@ public partial class MainWindow : Window
         if (_recorder.IsRecording || _prompts.Count == 0) return;
         try
         {
-            var p = _prompts[_promptIndex];
-            _activeRecordingPath = _manifest.CreateRecordingPath(_language, p.Id);
+            _activePrompt = _prompts[_promptIndex];
+            _activeLanguage = _language;
+            _activeRecordingPath = _manifest.CreateRecordingPath(_activeLanguage, _activePrompt.Id);
             RecordButton.IsEnabled = false;
             LanguageBox.IsEnabled = false;
             StatusText.Text = "Recording… speak naturally.";
@@ -82,45 +85,49 @@ public partial class MainWindow : Window
 
     private async void OnRecordingStopped(object? sender, RecordingStoppedEventArgs e)
     {
-        await Dispatcher.InvokeAsync(async () =>
+        await Dispatcher.InvokeAsync(() =>
         {
             RecordButton.IsEnabled = true;
             StopButton.IsEnabled = false;
             LanguageBox.IsEnabled = true;
-            if (e.Error is not null)
-            {
-                StatusText.Text = $"Recording error: {e.Error.Message}";
-                return;
-            }
-
-            try
-            {
-                var analysis = await WaveFileAnalyzer.AnalyzeAsync(_activeRecordingPath);
-                var prompt = _prompts[_promptIndex];
-                await _manifest.AddRecordingAsync(new RecordingEntry
-                {
-                    Id = Guid.NewGuid().ToString("N"),
-                    PromptId = prompt.Id,
-                    Language = _language,
-                    Category = prompt.Category,
-                    RelativePath = Path.GetRelativePath(_manifest.RootDirectory, _activeRecordingPath),
-                    RecordedAtUtc = DateTime.UtcNow,
-                    DurationSeconds = analysis.Duration.TotalSeconds,
-                    SampleRate = analysis.SampleRate,
-                    Channels = analysis.Channels,
-                    BitsPerSample = analysis.BitsPerSample,
-                    PeakDbfs = analysis.PeakDbfs,
-                    ClippedSamplePercent = analysis.ClippedSamplePercent,
-                    EstimatedSilencePercent = analysis.EstimatedSilencePercent,
-                    ReviewStatus = "needs-human-review"
-                });
-                StatusText.Text = $"Saved. {analysis.Duration:mm\:ss} • peak {analysis.PeakDbfs:F1} dBFS • clipping {analysis.ClippedSamplePercent:F3}% • silence estimate {analysis.EstimatedSilencePercent:F1}%.";
-            }
-            catch (Exception ex)
-            {
-                StatusText.Text = $"Saved WAV, but analysis/manifest update failed: {ex.Message}";
-            }
         });
+
+        if (e.Error is not null)
+        {
+            await Dispatcher.InvokeAsync(() => StatusText.Text = $"Recording error: {e.Error.Message}");
+            return;
+        }
+
+        try
+        {
+            var prompt = _activePrompt ?? throw new InvalidOperationException("The active prompt was not retained.");
+            var analysis = await WaveFileAnalyzer.AnalyzeAsync(_activeRecordingPath);
+            await _manifest.AddRecordingAsync(new RecordingEntry
+            {
+                Id = Guid.NewGuid().ToString("N"),
+                PromptId = prompt.Id,
+                Language = _activeLanguage,
+                Category = prompt.Category,
+                RelativePath = Path.GetRelativePath(_manifest.RootDirectory, _activeRecordingPath),
+                RecordedAtUtc = DateTime.UtcNow,
+                DurationSeconds = analysis.Duration.TotalSeconds,
+                SampleRate = analysis.SampleRate,
+                Channels = analysis.Channels,
+                BitsPerSample = analysis.BitsPerSample,
+                PeakDbfs = analysis.PeakDbfs,
+                ClippedSamplePercent = analysis.ClippedSamplePercent,
+                EstimatedSilencePercent = analysis.EstimatedSilencePercent,
+                ReviewStatus = "needs-human-review"
+            });
+
+            await Dispatcher.InvokeAsync(() => StatusText.Text =
+                $"Saved. {analysis.Duration:mm\:ss} • peak {analysis.PeakDbfs:F1} dBFS • clipping {analysis.ClippedSamplePercent:F3}% • silence estimate {analysis.EstimatedSilencePercent:F1}%.");
+        }
+        catch (Exception ex)
+        {
+            await Dispatcher.InvokeAsync(() => StatusText.Text =
+                $"WAV saved, but analysis or manifest update failed: {ex.Message}");
+        }
     }
 
     private void OpenDataFolder_Click(object sender, RoutedEventArgs e)
