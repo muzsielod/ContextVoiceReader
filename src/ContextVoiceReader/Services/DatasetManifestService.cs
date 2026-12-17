@@ -19,6 +19,16 @@ public sealed class DatasetManifestService
         return Path.Combine(folder, $"{DateTime.UtcNow:yyyyMMdd-HHmmss}_{promptId}.wav");
     }
 
+    public string CreateImportedRecordingPath(string language, string promptId, string extension)
+    {
+        var safeExtension = extension.ToLowerInvariant();
+        if (safeExtension != ".wav")
+            throw new NotSupportedException("The initial phone-import workflow accepts WAV files only.");
+        var folder = Path.Combine(RootDirectory, "imports", language, DateTime.UtcNow.ToString("yyyy-MM"));
+        Directory.CreateDirectory(folder);
+        return Path.Combine(folder, $"{DateTime.UtcNow:yyyyMMdd-HHmmss}_{promptId}_original{safeExtension}");
+    }
+
     public async Task AddRecordingAsync(RecordingEntry entry)
     {
         Directory.CreateDirectory(RootDirectory);
