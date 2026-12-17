@@ -124,7 +124,7 @@ public partial class MainWindow : Window
             });
 
             await Dispatcher.InvokeAsync(() => StatusText.Text =
-                $"Saved. {analysis.Duration:mm\:ss} • peak {analysis.PeakDbfs:F1} dBFS • clipping {analysis.ClippedSamplePercent:F3}% • silence estimate {analysis.EstimatedSilencePercent:F1}%.");
+                $"Saved. {analysis.Duration.ToString("mm\\:ss")} • peak {analysis.PeakDbfs:F1} dBFS • clipping {analysis.ClippedSamplePercent:F3}% • silence estimate {analysis.EstimatedSilencePercent:F1}%.");
         }
         catch (Exception ex)
         {
