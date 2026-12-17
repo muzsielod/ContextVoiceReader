@@ -65,6 +65,7 @@ public partial class MainWindow : Window
             _activeRecordingPath = _manifest.CreateRecordingPath(_activeLanguage, _activePrompt.Id);
             RecordButton.IsEnabled = false;
             LanguageBox.IsEnabled = false;
+            NextPromptButton.IsEnabled = false;
             StatusText.Text = "Recording… speak naturally.";
             await _recorder.StartAsync(_activeRecordingPath);
             StopButton.IsEnabled = true;
@@ -73,6 +74,7 @@ public partial class MainWindow : Window
         {
             RecordButton.IsEnabled = true;
             LanguageBox.IsEnabled = true;
+            NextPromptButton.IsEnabled = true;
             StatusText.Text = $"Could not start recording: {ex.Message}";
         }
     }
@@ -90,6 +92,7 @@ public partial class MainWindow : Window
             RecordButton.IsEnabled = true;
             StopButton.IsEnabled = false;
             LanguageBox.IsEnabled = true;
+            NextPromptButton.IsEnabled = true;
         });
 
         if (e.Error is not null)
