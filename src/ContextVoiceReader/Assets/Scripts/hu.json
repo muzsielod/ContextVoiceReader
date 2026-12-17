@@ -1,14 +1,112 @@
 [
-  {"id":"hu-natural-01","category":"Természetes beszéd","text":"Általában szeretek nyugodtan, a saját tempómban elmagyarázni valamit. Így könnyebben megtalálom a megfelelő szavakat, és a másik embernek is van ideje követni a gondolatmenetet."},
-  {"id":"hu-natural-02","category":"Természetes beszéd","text":"Ma reggel kinyitottam az ablakot, készítettem egy kávét, és kinéztem az utcára. Már mindenki sietett valahová, de a nap mégis csendesen kezdődött."},
-  {"id":"hu-question-01","category":"Kérdések és társalgás","text":"Észrevetted már, hogy ugyanaz a jól ismert hely mennyire másnak tűnhet egy másik napszakban? Vajon miért változik meg ilyenkor az ember benyomása?"},
-  {"id":"hu-natural-03","category":"Természetes beszéd","text":"Van néhány feladat, amit szeretnék ma befejezni. Egyik sem különösebben nehéz, de fontos, hogy figyelmesen dolgozzak, és ne kapkodjak."},
-  {"id":"hu-story-01","category":"Nyugodt történetmesélés","text":"A falu utolsó házai mögött keskeny ösvény vezetett végig a folyó partján. A fák ágai a víz fölé hajoltak, egy-egy levél pedig lassan továbbsodródott az árral."},
-  {"id":"hu-story-02","category":"Nyugodt történetmesélés","text":"A nő letette az asztalra a régi fényképet, és hosszasan nézte. A képen mindenki mosolygott, de már senki sem emlékezett arra, mi történhetett azon a délutánon."},
-  {"id":"hu-suspense-01","category":"Feszültség és rejtély","text":"Először olyan halk neszt hallottam, hogy azt hittem, kintről jön. Aztán újra megismétlődött, ezúttal a folyosó végén álló szoba felől."},
-  {"id":"hu-suspense-02","category":"Feszültség és rejtély","text":"A borítékon nem volt bélyeg, feladó vagy név. Amikor kinyitottam, mindössze egyetlen mondatot találtam benne: Ma éjjel semmiképpen ne nyisd ki az ajtót."},
-  {"id":"hu-emotion-01","category":"Érzelmi kifejezés","text":"Azt hittem, még lesz időm elmondani mindazt, ami igazán fontos. Most már elmúlt az a pillanat, és csak arra emlékezhetek, amit akkor nem mondtam ki."},
-  {"id":"hu-emotion-02","category":"Érzelmi kifejezés","text":"Hosszú hónapok óta először éreztem úgy, hogy minden a helyére került. Vettem egy mély levegőt, elmosolyodtam, és végre megengedtem magamnak, hogy örüljek."},
-  {"id":"hu-dialogue-01","category":"Párbeszéd","text":"– Visszajöttél – mondta halkan. – Megígértem, hogy visszajövök. A férfi az ablak felé nézett. – És megtaláltad, amit kerestél?"},
-  {"id":"hu-dialogue-02","category":"Párbeszéd","text":"– Várj csak! Azt akarod mondani, hogy a levél végig itt volt? – Igen. Mindenki szeme előtt. – Akkor rossz helyen kerestük az igazságot."}
+  {
+    "id": "hu-natural-01",
+    "category": "Természetes beszéd",
+    "text": "Általában szeretek nyugodtan, a saját tempómban elmagyarázni valamit. Így könnyebben megtalálom a megfelelő szavakat, és a másik embernek is van ideje követni a gondolatmenetet."
+  },
+  {
+    "id": "hu-natural-02",
+    "category": "Természetes beszéd",
+    "text": "Ma reggel kinyitottam az ablakot, készítettem egy kávét, és kinéztem az utcára. Már mindenki sietett valahová, de a nap mégis csendesen kezdődött."
+  },
+  {
+    "id": "hu-question-01",
+    "category": "Kérdések és társalgás",
+    "text": "Észrevetted már, hogy ugyanaz a jól ismert hely mennyire másnak tűnhet egy másik napszakban? Vajon miért változik meg ilyenkor az ember benyomása?"
+  },
+  {
+    "id": "hu-natural-03",
+    "category": "Természetes beszéd",
+    "text": "Van néhány feladat, amit szeretnék ma befejezni. Egyik sem különösebben nehéz, de fontos, hogy figyelmesen dolgozzak, és ne kapkodjak."
+  },
+  {
+    "id": "hu-story-01",
+    "category": "Nyugodt történetmesélés",
+    "text": "A falu utolsó házai mögött keskeny ösvény vezetett végig a folyó partján. A fák ágai a víz fölé hajoltak, egy-egy levél pedig lassan továbbsodródott az árral."
+  },
+  {
+    "id": "hu-story-02",
+    "category": "Nyugodt történetmesélés",
+    "text": "A nő letette az asztalra a régi fényképet, és hosszasan nézte. A képen mindenki mosolygott, de már senki sem emlékezett arra, mi történhetett azon a délutánon."
+  },
+  {
+    "id": "hu-suspense-01",
+    "category": "Feszültség és rejtély",
+    "text": "Először olyan halk neszt hallottam, hogy azt hittem, kintről jön. Aztán újra megismétlődött, ezúttal a folyosó végén álló szoba felől."
+  },
+  {
+    "id": "hu-suspense-02",
+    "category": "Feszültség és rejtély",
+    "text": "A borítékon nem volt bélyeg, feladó vagy név. Amikor kinyitottam, mindössze egyetlen mondatot találtam benne: Ma éjjel semmiképpen ne nyisd ki az ajtót."
+  },
+  {
+    "id": "hu-emotion-01",
+    "category": "Érzelmi kifejezés",
+    "text": "Azt hittem, még lesz időm elmondani mindazt, ami igazán fontos. Most már elmúlt az a pillanat, és csak arra emlékezhetek, amit akkor nem mondtam ki."
+  },
+  {
+    "id": "hu-emotion-02",
+    "category": "Érzelmi kifejezés",
+    "text": "Hosszú hónapok óta először éreztem úgy, hogy minden a helyére került. Vettem egy mély levegőt, elmosolyodtam, és végre megengedtem magamnak, hogy örüljek."
+  },
+  {
+    "id": "hu-dialogue-01",
+    "category": "Párbeszéd",
+    "text": "– Visszajöttél – mondta halkan. – Megígértem, hogy visszajövök. A férfi az ablak felé nézett. – És megtaláltad, amit kerestél?"
+  },
+  {
+    "id": "hu-dialogue-02",
+    "category": "Párbeszéd",
+    "text": "– Várj csak! Azt akarod mondani, hogy a levél végig itt volt? – Igen. Mindenki szeme előtt. – Akkor rossz helyen kerestük az igazságot."
+  },
+  {
+    "id": "hu-natural-04",
+    "category": "Természetes beszéd",
+    "text": "Ha új ötletem támad, először általában feljegyzek néhány gondolatot. Nem kell mindent azonnal pontosan megfogalmaznom; elég, ha később könnyebben össze tudom rendezni a fontos részleteket."
+  },
+  {
+    "id": "hu-natural-05",
+    "category": "Természetes beszéd",
+    "text": "A múlt hétvégén egy hosszabb úton mentünk haza, mert kellemes volt az idő. Útközben megálltunk a piacon, vettünk friss kenyeret, almát és egy üveg mézet."
+  },
+  {
+    "id": "hu-question-02",
+    "category": "Kérdések és társalgás",
+    "text": "Te inkább előre szeretnéd tudni, mi fog történni, vagy szívesen hagysz helyet a meglepetéseknek? Szerintem ez attól is függ, mennyire fontos az adott döntés."
+  },
+  {
+    "id": "hu-story-03",
+    "category": "Nyugodt történetmesélés",
+    "text": "A könyvtárban alig tartózkodott valaki. A polcok mögül halk óra ketyegése hallatszott, az ablakon pedig egyenletesen kopogott az eső. A terem végében még égett egy olvasólámpa."
+  },
+  {
+    "id": "hu-story-04",
+    "category": "Nyugodt történetmesélés",
+    "text": "A férfi gondosan összehajtotta a térképet, és visszatette a könyv lapjai közé. Évekkel később, amikor valaki újra kinyitotta a kötetet, a halvány kék vonal még mindig látható volt."
+  },
+  {
+    "id": "hu-suspense-03",
+    "category": "Feszültség és rejtély",
+    "text": "Az üzenet hangjelzés nélkül érkezett. Egyszer elolvastam, aztán még egyszer, de nem értettem, miért küldene valaki ilyen sorokat ennyi év után. Közben kialudt a folyosó lámpája."
+  },
+  {
+    "id": "hu-suspense-04",
+    "category": "Feszültség és rejtély",
+    "text": "A kulcs pontosan ott volt a virágcserép alatt, ahol a levél ígérte. Az ajtó nem volt bezárva, odabentről mégis lassú, egyenletes kopogás hallatszott."
+  },
+  {
+    "id": "hu-emotion-03",
+    "category": "Érzelmi kifejezés",
+    "text": "Nem gondoltam volna, hogy ennyire megérint majd a hír. Egy pillanatig válaszolni sem tudtam. Aztán meghallottam egy ismerős hangot, és lassan oldódni kezdett bennem a feszültség."
+  },
+  {
+    "id": "hu-dialogue-03",
+    "category": "Párbeszéd",
+    "text": "– Biztos vagy benne, hogy ez a jó cím? – Annyira, amennyire csak lehetek. – Ez azért nem teljesen ugyanaz. – Nem – felelte –, de arra elég, hogy bekopogjunk."
+  },
+  {
+    "id": "hu-articulation-01",
+    "category": "Kiejtési változatosság",
+    "text": "Áron ősszel őszibarackot és őrölt borsot vásárolt. A gyerekek nyugodtan figyeltek, miközben a tyúkól mellett csengő szó hallatszott. Szépen, lassan, pontosan mondom ki ezeket a szavakat."
+  }
 ]
