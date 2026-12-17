@@ -15,7 +15,9 @@ public static class WaveFileAnalyzer
             throw new NotSupportedException("Supported input is PCM WAV at 16/24/32-bit or 32-bit IEEE float.");
 
         var bytesPerSample = format.BitsPerSample / 8;
-        var buffer = new byte[64 * 1024];
+        var bufferSize = 64 * 1024;
+        bufferSize -= bufferSize % Math.Max(1, format.BlockAlign);
+        var buffer = new byte[bufferSize];
         long totalSamples = 0, clipped = 0, quiet = 0;
         double peak = 0;
 
