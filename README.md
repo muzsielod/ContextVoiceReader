@@ -24,7 +24,7 @@ Open the solution in Visual Studio 2022 with the .NET desktop development worklo
     dotnet build src/ContextVoiceReader.sln -c Release
     dotnet run --project src/ContextVoiceReader/ContextVoiceReader.csproj
 
-A Windows GitHub Actions build runs on pushes and pull requests.
+A Windows GitHub Actions build runs on pushes and pull requests. Successful runs also publish a self-contained win-x64 app artifact; open the repository's Actions tab, select the latest successful Windows build, and download the ContextVoiceReader-win-x64 artifact.
 
 ## Phone recording
 
