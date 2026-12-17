@@ -1,0 +1,14 @@
+[
+  {"id":"hu-natural-01","category":"Természetes beszéd","text":"Általában szeretek nyugodtan, a saját tempómban elmagyarázni valamit. Így könnyebben megtalálom a megfelelő szavakat, és a másik embernek is van ideje követni a gondolatmenetet."},
+  {"id":"hu-natural-02","category":"Természetes beszéd","text":"Ma reggel kinyitottam az ablakot, készítettem egy kávét, és kinéztem az utcára. Már mindenki sietett valahová, de a nap mégis csendesen kezdődött."},
+  {"id":"hu-question-01","category":"Kérdések és társalgás","text":"Észrevetted már, hogy ugyanaz a jól ismert hely mennyire másnak tűnhet egy másik napszakban? Vajon miért változik meg ilyenkor az ember benyomása?"},
+  {"id":"hu-natural-03","category":"Természetes beszéd","text":"Van néhány feladat, amit szeretnék ma befejezni. Egyik sem különösebben nehéz, de fontos, hogy figyelmesen dolgozzak, és ne kapkodjak."},
+  {"id":"hu-story-01","category":"Nyugodt történetmesélés","text":"A falu utolsó házai mögött keskeny ösvény vezetett végig a folyó partján. A fák ágai a víz fölé hajoltak, egy-egy levél pedig lassan továbbsodródott az árral."},
+  {"id":"hu-story-02","category":"Nyugodt történetmesélés","text":"A nő letette az asztalra a régi fényképet, és hosszasan nézte. A képen mindenki mosolygott, de már senki sem emlékezett arra, mi történhetett azon a délutánon."},
+  {"id":"hu-suspense-01","category":"Feszültség és rejtély","text":"Először olyan halk neszt hallottam, hogy azt hittem, kintről jön. Aztán újra megismétlődött, ezúttal a folyosó végén álló szoba felől."},
+  {"id":"hu-suspense-02","category":"Feszültség és rejtély","text":"A borítékon nem volt bélyeg, feladó vagy név. Amikor kinyitottam, mindössze egyetlen mondatot találtam benne: Ma éjjel semmiképpen ne nyisd ki az ajtót."},
+  {"id":"hu-emotion-01","category":"Érzelmi kifejezés","text":"Azt hittem, még lesz időm elmondani mindazt, ami igazán fontos. Most már elmúlt az a pillanat, és csak arra emlékezhetek, amit akkor nem mondtam ki."},
+  {"id":"hu-emotion-02","category":"Érzelmi kifejezés","text":"Hosszú hónapok óta először éreztem úgy, hogy minden a helyére került. Vettem egy mély levegőt, elmosolyodtam, és végre megengedtem magamnak, hogy örüljek."},
+  {"id":"hu-dialogue-01","category":"Párbeszéd","text":"– Visszajöttél – mondta halkan. – Megígértem, hogy visszajövök. A férfi az ablak felé nézett. – És megtaláltad, amit kerestél?"},
+  {"id":"hu-dialogue-02","category":"Párbeszéd","text":"– Várj csak! Azt akarod mondani, hogy a levél végig itt volt? – Igen. Mindenki szeme előtt. – Akkor rossz helyen kerestük az igazságot."}
+]
