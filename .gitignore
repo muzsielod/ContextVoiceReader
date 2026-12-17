@@ -1,0 +1,34 @@
+# .NET / Visual Studio
+**/bin/
+**/obj/
+.vs/
+*.user
+*.suo
+*.cache
+
+# Local voice data and model artifacts - NEVER commit these
+/VoiceData/
+/VoiceDataset/
+/Recordings/
+/Transcripts/
+/Models/
+/Checkpoints/
+/Exports/
+*.wav
+*.flac
+*.mp3
+*.m4a
+*.ogg
+*.pt
+*.pth
+*.safetensors
+*.onnx
+*.ckpt
+*.embedding
+*.speaker
+
+# Local configuration and secrets
+appsettings.local.json
+.env
+.env.*
+secrets/
