@@ -2,6 +2,7 @@ using System.Diagnostics;
 using System.IO;
 using System.Windows;
 using System.Windows.Controls;
+using Microsoft.Win32;
 using ContextVoiceReader.Models;
 using ContextVoiceReader.Services;
 
@@ -130,6 +131,54 @@ public partial class MainWindow : Window
         {
             await Dispatcher.InvokeAsync(() => StatusText.Text =
                 $"WAV saved, but analysis or manifest update failed: {ex.Message}");
+        }
+    }
+
+
+    private async void ImportPhoneRecording_Click(object sender, RoutedEventArgs e)
+    {
+        if (_recorder.IsRecording || _prompts.Count == 0) return;
+
+        var dialog = new OpenFileDialog
+        {
+            Title = "Import a phone recording",
+            Filter = "WAV audio (*.wav)|*.wav",
+            CheckFileExists = true,
+            Multiselect = false
+        };
+        if (dialog.ShowDialog(this) != true) return;
+
+        try
+        {
+            var prompt = _prompts[_promptIndex];
+            var extension = Path.GetExtension(dialog.FileName);
+            var destination = _manifest.CreateImportedRecordingPath(_language, prompt.Id, extension);
+            File.Copy(dialog.FileName, destination, false);
+
+            var analysis = await WaveFileAnalyzer.AnalyzeAsync(destination);
+            await _manifest.AddRecordingAsync(new RecordingEntry
+            {
+                Id = Guid.NewGuid().ToString("N"),
+                PromptId = prompt.Id,
+                Language = _language,
+                Category = prompt.Category,
+                RelativePath = Path.GetRelativePath(_manifest.RootDirectory, destination),
+                RecordedAtUtc = DateTime.UtcNow,
+                DurationSeconds = analysis.Duration.TotalSeconds,
+                SampleRate = analysis.SampleRate,
+                Channels = analysis.Channels,
+                BitsPerSample = analysis.BitsPerSample,
+                PeakDbfs = analysis.PeakDbfs,
+                ClippedSamplePercent = analysis.ClippedSamplePercent,
+                EstimatedSilencePercent = analysis.EstimatedSilencePercent,
+                ReviewStatus = "needs-human-review"
+            });
+
+            StatusText.Text = $"Imported phone take. {analysis.Duration.ToString("mm\\:ss")} • {analysis.SampleRate} Hz • {analysis.BitsPerSample}-bit • peak {analysis.PeakDbfs:F1} dBFS.";
+        }
+        catch (Exception ex)
+        {
+            StatusText.Text = $"Phone WAV import failed: {ex.Message}";
         }
     }
 
