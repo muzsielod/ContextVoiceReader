@@ -7,33 +7,55 @@ public sealed class RecordingStoppedEventArgs(Exception? error) : EventArgs
     public Exception? Error { get; } = error;
 }
 
+public sealed class RecordingLevelEventArgs(double rms) : EventArgs
+{
+    public double Rms { get; } = rms;
+}
+
 public sealed class AudioRecordingService : IDisposable
 {
     private WaveInEvent? _input;
     private WaveFileWriter? _writer;
     private TaskCompletionSource? _stopCompletion;
     private Exception? _recordingError;
+
     public bool IsRecording { get; private set; }
-    public event EventHandler<double>? LevelChanged;
+    public event EventHandler<RecordingLevelEventArgs>? LevelChanged;
     public event EventHandler<RecordingStoppedEventArgs>? RecordingStopped;
 
     public Task StartAsync(string path)
     {
         if (IsRecording) throw new InvalidOperationException("A recording is already active.");
-        Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+        var directory = Path.GetDirectoryName(path);
+        if (string.IsNullOrWhiteSpace(directory)) throw new ArgumentException("A valid output directory is required.", nameof(path));
+        Directory.CreateDirectory(directory);
+
         _recordingError = null;
         _stopCompletion = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         _input = new WaveInEvent
         {
-            DeviceNumber = -1,
+            DeviceNumber = 0,
             WaveFormat = new WaveFormat(48000, 16, 1),
             BufferMilliseconds = 100
         };
-        _writer = new WaveFileWriter(path, _input.WaveFormat);
-        _input.DataAvailable += OnDataAvailable;
-        _input.RecordingStopped += OnStopped;
-        _input.StartRecording();
-        IsRecording = true;
+
+        try
+        {
+            _writer = new WaveFileWriter(path, _input.WaveFormat);
+            _input.DataAvailable += OnDataAvailable;
+            _input.RecordingStopped += OnStopped;
+            _input.StartRecording();
+            IsRecording = true;
+        }
+        catch
+        {
+            _writer?.Dispose();
+            _writer = null;
+            _input.Dispose();
+            _input = null;
+            throw;
+        }
+
         return Task.CompletedTask;
     }
 
@@ -42,19 +64,23 @@ public sealed class AudioRecordingService : IDisposable
         try
         {
             _writer?.Write(e.Buffer, 0, e.BytesRecorded);
-            long sum = 0;
-            short peak = 0;
             var count = e.BytesRecorded / 2;
+            if (count == 0) return;
+
+            double sumSquares = 0;
             for (var i = 0; i < count; i++)
             {
-                var sample = Math.Abs((int)BitConverter.ToInt16(e.Buffer, i * 2));
-                sum += (long)sample * sample;
-                if (sample > peak) peak = (short)Math.Min(sample, short.MaxValue);
+                var sample = BitConverter.ToInt16(e.Buffer, i * 2) / 32768.0;
+                sumSquares += sample * sample;
             }
-            var rms = count == 0 ? 0 : Math.Sqrt((double)sum / count) / short.MaxValue;
-            LevelChanged?.Invoke(this, rms);
+
+            var rms = Math.Sqrt(sumSquares / count);
+            LevelChanged?.Invoke(this, new RecordingLevelEventArgs(rms));
         }
-        catch (Exception ex) { _recordingError = ex; }
+        catch (Exception ex)
+        {
+            _recordingError ??= ex;
+        }
     }
 
     public async Task StopAsync()
@@ -68,8 +94,10 @@ public sealed class AudioRecordingService : IDisposable
     private void OnStopped(object? sender, StoppedEventArgs e)
     {
         _recordingError ??= e.Exception;
-        try { _writer?.Dispose(); } catch (Exception ex) { _recordingError ??= ex; }
+        try { _writer?.Dispose(); }
+        catch (Exception ex) { _recordingError ??= ex; }
         _writer = null;
+
         _input?.Dispose();
         _input = null;
         _stopCompletion?.TrySetResult();
