@@ -47,7 +47,7 @@
                                         <WrapPanel>
                                             <Button x:Name="RecordButton" Content="Start recording" Click="Record_Click" Background="#DCEBFA"/>
                                             <Button x:Name="StopButton" Content="Stop" Click="Stop_Click" IsEnabled="False"/>
-                                            <Button Content="Next prompt" Click="NextPrompt_Click"/>
+                                            <Button x:Name="NextPromptButton" Content="Next prompt" Click="NextPrompt_Click"/>
                                         </WrapPanel>
                                         <TextBlock x:Name="StatusText" Margin="4,10,4,0" FontWeight="SemiBold" Text="Ready. Select a language and load prompts."/>
                                         <TextBlock x:Name="LevelText" Margin="4,4,4,0" Foreground="#526273" Text="Input level: —"/>
