@@ -481,14 +481,16 @@ public partial class MainWindow : Window
         try
         {
             var entries = await _manifest.LoadRecordingsAsync(language);
-            var prompts = PromptLibrary.Load(language).ToDictionary(x => x.Id, StringComparer.OrdinalIgnoreCase);
+            var entriesByPrompt = entries.ToDictionary(x => x.PromptId, StringComparer.OrdinalIgnoreCase);
+            var prompts = PromptLibrary.Load(language);
             _batchItems.Clear();
 
-            foreach (var entry in entries.OrderBy(x => x.PromptId, StringComparer.OrdinalIgnoreCase))
+            // Follow the curated prompt-library order, not alphabetical filename order.
+            foreach (var prompt in prompts)
             {
-                if (!prompts.TryGetValue(entry.PromptId, out var prompt))
+                if (!entriesByPrompt.TryGetValue(prompt.Id, out var entry))
                 {
-                    AppendBatchLog($"Skipped {entry.PromptId}: no matching prompt text exists in the {language} prompt library.");
+                    AppendBatchLog($"Skipped {prompt.Id}: no matching recording is indexed for {language}.");
                     continue;
                 }
 
@@ -614,6 +616,7 @@ public partial class MainWindow : Window
             {
                 GeneratedAudioPathText.Text = batchFolder;
                 OpenGeneratedAudioButton.IsEnabled = false;
+                OpenBatchFolderButton.IsEnabled = true;
             }
         }
         finally
@@ -632,6 +635,19 @@ public partial class MainWindow : Window
         StartBatchButton.IsEnabled = enabled && _localModel.IsPrepared;
         GenerateSpeechButton.IsEnabled = enabled && _localModel.IsPrepared;
         BatchRecordingsGrid.IsEnabled = enabled;
+    }
+
+    private void OpenBatchFolder_Click(object sender, RoutedEventArgs e)
+    {
+        var folder = GeneratedAudioPathText.Text;
+        if (string.IsNullOrWhiteSpace(folder) || !Directory.Exists(folder))
+        {
+            MessageBox.Show(this, "No batch output folder is available yet.",
+                "Batch folder not found", MessageBoxButton.OK, MessageBoxImage.Information);
+            return;
+        }
+
+        Process.Start(new ProcessStartInfo("explorer.exe", folder) { UseShellExecute = true });
     }
 
     private void OpenGeneratedAudio_Click(object sender, RoutedEventArgs e)
