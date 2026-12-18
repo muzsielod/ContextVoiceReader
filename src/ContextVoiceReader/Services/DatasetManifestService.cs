@@ -4,6 +4,11 @@ using ContextVoiceReader.Models;
 
 namespace ContextVoiceReader.Services;
 
+public sealed record DatasetReconciliationResult(
+    int EnglishCount,
+    int HungarianCount,
+    string BackupFileName);
+
 public sealed class DatasetManifestService
 {
     private static readonly JsonSerializerOptions JsonOptions = new() { WriteIndented = true };
@@ -44,5 +49,134 @@ public sealed class DatasetManifestService
         await using (var output = File.Create(temp))
             await JsonSerializer.SerializeAsync(output, entries, JsonOptions);
         File.Move(temp, ManifestPath, true);
+    }
+
+    public async Task<DatasetReconciliationResult> RebuildImportedManifestAsync(
+        IReadOnlyCollection<RecordingPrompt> englishPrompts,
+        IReadOnlyCollection<RecordingPrompt> hungarianPrompts)
+    {
+        Directory.CreateDirectory(RootDirectory);
+
+        List<RecordingEntry> existingEntries = [];
+        if (File.Exists(ManifestPath))
+        {
+            await using var input = File.OpenRead(ManifestPath);
+            existingEntries = await JsonSerializer.DeserializeAsync<List<RecordingEntry>>(input) ?? [];
+        }
+
+        var existingByPath = new Dictionary<string, RecordingEntry>(StringComparer.OrdinalIgnoreCase);
+        foreach (var entry in existingEntries.OrderByDescending(x => x.RecordedAtUtc))
+        {
+            var fullPath = Path.GetFullPath(Path.Combine(RootDirectory, entry.RelativePath));
+            existingByPath.TryAdd(fullPath, entry);
+        }
+
+        var rebuilt = new List<RecordingEntry>();
+        var problems = new List<string>();
+
+        AddLanguage("en", englishPrompts);
+        AddLanguage("hu", hungarianPrompts);
+
+        if (problems.Count > 0)
+        {
+            throw new InvalidOperationException(
+                "The manifest was not changed because the imported WAV folders do not contain exactly one file for every prompt.\n\n" +
+                string.Join("\n", problems));
+        }
+
+        var backupFileName = "";
+        if (File.Exists(ManifestPath))
+        {
+            backupFileName = $"manifest.backup-{DateTime.UtcNow:yyyyMMdd-HHmmss-fff}.json";
+            File.Copy(ManifestPath, Path.Combine(RootDirectory, backupFileName), false);
+        }
+
+        var tempPath = ManifestPath + ".rebuild.tmp";
+        try
+        {
+            await using (var output = File.Create(tempPath))
+                await JsonSerializer.SerializeAsync(output, rebuilt, JsonOptions);
+            File.Move(tempPath, ManifestPath, true);
+        }
+        catch
+        {
+            if (File.Exists(tempPath)) File.Delete(tempPath);
+            throw;
+        }
+
+        return new DatasetReconciliationResult(
+            rebuilt.Count(x => x.Language == "en"),
+            rebuilt.Count(x => x.Language == "hu"),
+            backupFileName);
+
+        void AddLanguage(string language, IReadOnlyCollection<RecordingPrompt> prompts)
+        {
+            var folder = Path.Combine(RootDirectory, "imports", language);
+            var files = Directory.Exists(folder)
+                ? Directory.EnumerateFiles(folder, "*.wav", SearchOption.AllDirectories)
+                    .OrderBy(x => x, StringComparer.OrdinalIgnoreCase).ToArray()
+                : [];
+
+            var filesByPrompt = prompts.ToDictionary(x => x.Id, _ => new List<string>(), StringComparer.OrdinalIgnoreCase);
+            var unknownFiles = new List<string>();
+
+            foreach (var file in files)
+            {
+                var stem = Path.GetFileNameWithoutExtension(file);
+                var prompt = prompts
+                    .Where(x => stem.EndsWith($"_{x.Id}_original", StringComparison.OrdinalIgnoreCase))
+                    .OrderByDescending(x => x.Id.Length)
+                    .FirstOrDefault();
+
+                if (prompt is null)
+                {
+                    unknownFiles.Add(Path.GetRelativePath(RootDirectory, file));
+                    continue;
+                }
+
+                filesByPrompt[prompt.Id].Add(file);
+            }
+
+            var missing = filesByPrompt.Where(x => x.Value.Count == 0).Select(x => x.Key).ToArray();
+            var duplicates = filesByPrompt.Where(x => x.Value.Count > 1)
+                .Select(x => $"{x.Key} ({x.Value.Count} files)").ToArray();
+
+            if (missing.Length > 0)
+                problems.Add($"{language}: missing prompts: {string.Join(", ", missing)}");
+            if (duplicates.Length > 0)
+                problems.Add($"{language}: multiple files for prompts: {string.Join(", ", duplicates)}");
+            if (unknownFiles.Count > 0)
+                problems.Add($"{language}: filenames not recognized: {string.Join(", ", unknownFiles)}");
+
+            if (missing.Length > 0 || duplicates.Length > 0 || unknownFiles.Count > 0)
+                return;
+
+            foreach (var prompt in prompts)
+            {
+                var file = filesByPrompt[prompt.Id][0];
+                var analysis = WaveFileAnalyzer.AnalyzeAsync(file).GetAwaiter().GetResult();
+                var relativePath = Path.GetRelativePath(RootDirectory, file);
+                var fullPath = Path.GetFullPath(file);
+                existingByPath.TryGetValue(fullPath, out var previous);
+
+                rebuilt.Add(new RecordingEntry
+                {
+                    Id = previous?.Id ?? Guid.NewGuid().ToString("N"),
+                    PromptId = prompt.Id,
+                    Language = language,
+                    Category = prompt.Category,
+                    RelativePath = relativePath,
+                    RecordedAtUtc = previous?.RecordedAtUtc ?? File.GetLastWriteTimeUtc(file),
+                    DurationSeconds = analysis.Duration.TotalSeconds,
+                    SampleRate = analysis.SampleRate,
+                    Channels = analysis.Channels,
+                    BitsPerSample = analysis.BitsPerSample,
+                    PeakDbfs = analysis.PeakDbfs,
+                    ClippedSamplePercent = analysis.ClippedSamplePercent,
+                    EstimatedSilencePercent = analysis.EstimatedSilencePercent,
+                    ReviewStatus = previous?.ReviewStatus ?? "needs-human-review"
+                });
+            }
+        }
     }
 }
