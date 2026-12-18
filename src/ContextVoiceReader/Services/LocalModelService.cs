@@ -67,7 +67,8 @@ public sealed class LocalModelService
         string text,
         string referenceAudioPath,
         string languageCode,
-        Action<string>? reportLine = null)
+        Action<string>? reportLine = null,
+        string? requestedOutputPath = null)
     {
         if (!IsPrepared)
         {
@@ -95,9 +96,12 @@ public sealed class LocalModelService
         }
 
         Directory.CreateDirectory(OutputDirectory);
-        var outputPath = Path.Combine(
-            OutputDirectory,
-            $"MOSS-{languageCode}-{DateTime.Now:yyyyMMdd-HHmmss}.wav");
+        var outputPath = string.IsNullOrWhiteSpace(requestedOutputPath)
+            ? Path.Combine(OutputDirectory, $"MOSS-{languageCode}-{DateTime.Now:yyyyMMdd-HHmmss-fff}.wav")
+            : Path.GetFullPath(requestedOutputPath);
+        Directory.CreateDirectory(Path.GetDirectoryName(outputPath)!);
+        if (File.Exists(outputPath))
+            throw new IOException($"Refusing to overwrite an existing generated file: {outputPath}");
 
         var startInfo = CreateBaseStartInfo(PythonExecutable);
         startInfo.WorkingDirectory = SourceDirectory;
