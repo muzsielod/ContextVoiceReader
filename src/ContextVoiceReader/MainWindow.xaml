@@ -1,7 +1,7 @@
 <Window x:Class="ContextVoiceReader.MainWindow"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-        Title="ContextVoiceReader" Height="760" Width="1120"
+        Title="ContextVoiceReader — Dataset Repair Build 0.1.1" Height="760" Width="1120"
         MinHeight="650" MinWidth="900" WindowStartupLocation="CenterScreen">
     <DockPanel>
         <Border DockPanel.Dock="Top" Background="#172536" Padding="20,14">
@@ -49,8 +49,6 @@
                                             <Button x:Name="StopButton" Content="Stop" Click="Stop_Click" IsEnabled="False"/>
                                             <Button x:Name="NextPromptButton" Content="Next prompt" Click="NextPrompt_Click"/>
                                             <Button x:Name="ImportPhoneButton" Content="Import phone WAV" Click="ImportPhoneRecording_Click"/>
-                                            <Button x:Name="RebuildManifestButton" Content="Rebuild dataset index" Click="RebuildManifest_Click"
-                                                    ToolTip="Back up and rebuild manifest.json from the phone WAV files currently present."/>
                                         </WrapPanel>
                                         <TextBlock x:Name="StatusText" Margin="4,10,4,0" FontWeight="SemiBold" Text="Ready. Select a language and load prompts."/>
                                         <TextBlock x:Name="LevelText" Margin="4,4,4,0" Foreground="#526273" Text="Input level: —"/>
@@ -75,6 +73,12 @@
                                     <TextBlock Text="Data location" FontWeight="SemiBold"/>
                                     <TextBlock x:Name="DataPathText" Margin="0,4,0,0"/>
                                     <Button Content="Open voice-data folder" Click="OpenDataFolder_Click" HorizontalAlignment="Left" Margin="0,12,0,0"/>
+                                    <Separator Margin="0,14"/>
+                                    <TextBlock Text="Dataset maintenance" FontWeight="SemiBold"/>
+                                    <TextBlock Text="Validate all 47 imported WAV files and rebuild the recording index. The current manifest is backed up first; audio files are never moved or deleted."
+                                               TextWrapping="Wrap" Margin="0,4,0,0"/>
+                                    <Button x:Name="RebuildManifestButton" Content="Rebuild dataset index" Click="RebuildManifest_Click"
+                                            HorizontalAlignment="Left" Margin="0,10,0,0" Padding="12,6"/>
                                 </StackPanel>
                             </Border>
                         </Grid>
