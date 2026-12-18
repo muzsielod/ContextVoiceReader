@@ -80,6 +80,19 @@ public sealed class DatasetManifestService
         return string.IsNullOrWhiteSpace(selected) ? null : Path.GetFullPath(selected);
     }
 
+    public async Task<List<RecordingEntry>> LoadRecordingsAsync(string language)
+    {
+        if (language is not ("en" or "hu"))
+            throw new ArgumentException("Only English and Hungarian recordings are supported.", nameof(language));
+        if (!File.Exists(ManifestPath)) return [];
+
+        await using var input = File.OpenRead(ManifestPath);
+        var entries = await JsonSerializer.DeserializeAsync<List<RecordingEntry>>(input) ?? [];
+        return entries.Where(x => string.Equals(x.Language, language, StringComparison.OrdinalIgnoreCase))
+            .OrderBy(x => x.PromptId, StringComparer.OrdinalIgnoreCase)
+            .ToList();
+    }
+
     public async Task AddRecordingAsync(RecordingEntry entry)
     {
         Directory.CreateDirectory(RootDirectory);
