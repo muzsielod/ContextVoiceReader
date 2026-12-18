@@ -27,6 +27,9 @@ public partial class MainWindow : Window
     private string _activeRecordingPath = "";
     private string _activeSynthesisLanguage = "en";
     private string _lastAutoSynthesisSample = EnglishSynthesisSample;
+    private readonly System.Collections.ObjectModel.ObservableCollection<BatchRecordingItem> _batchItems = [];
+    private bool _batchRunning;
+
 
     public MainWindow()
     {
@@ -46,6 +49,8 @@ public partial class MainWindow : Window
             Dispatcher.Invoke(() => LevelText.Text = $"Input level: {args.Rms:P0}");
         _recorder.RecordingStopped += OnRecordingStopped;
         LoadPrompts();
+        BatchRecordingsGrid.ItemsSource = _batchItems;
+
     }
 
     private void LoadPrompts_Click(object sender, RoutedEventArgs e) => LoadPrompts();
@@ -463,6 +468,159 @@ public partial class MainWindow : Window
         {
             GenerateSpeechButton.IsEnabled = _localModel.IsPrepared;
         }
+    }
+
+
+    private async void LoadBatchRecordings_Click(object sender, RoutedEventArgs e)
+    {
+        if (_batchRunning) return;
+        var language = GetSelectedSynthesisLanguage();
+        try
+        {
+            var entries = await _manifest.LoadRecordingsAsync(language);
+            var prompts = PromptLibrary.Load(language).ToDictionary(x => x.Id, StringComparer.OrdinalIgnoreCase);
+            _batchItems.Clear();
+
+            foreach (var entry in entries.OrderBy(x => x.PromptId, StringComparer.OrdinalIgnoreCase))
+            {
+                if (!prompts.TryGetValue(entry.PromptId, out var prompt))
+                {
+                    AppendBatchLog($"Skipped {entry.PromptId}: no matching prompt text exists in the {language} prompt library.");
+                    continue;
+                }
+
+                var recordingPath = Path.GetFullPath(Path.Combine(_manifest.RootDirectory, entry.RelativePath));
+                _batchItems.Add(new BatchRecordingItem(entry, prompt.Text, recordingPath));
+            }
+
+            foreach (var item in _batchItems) item.IsSelected = true;
+            BatchStatusText.Text = $"Loaded {_batchItems.Count} {language.ToUpperInvariant()} recordings. All are selected by default.";
+            BatchProgressBar.Value = 0;
+        }
+        catch (Exception ex)
+        {
+            BatchStatusText.Text = $"Could not load recordings: {ex.Message}";
+        }
+    }
+
+    private void SelectAllBatch_Click(object sender, RoutedEventArgs e)
+    {
+        foreach (var item in _batchItems) item.IsSelected = true;
+        BatchRecordingsGrid.Items.Refresh();
+    }
+
+    private void SelectNoneBatch_Click(object sender, RoutedEventArgs e)
+    {
+        foreach (var item in _batchItems) item.IsSelected = false;
+        BatchRecordingsGrid.Items.Refresh();
+    }
+
+    private void AppendBatchLog(string message)
+    {
+        _ = Dispatcher.BeginInvoke(new Action(() =>
+        {
+            BatchLogText.AppendText(message + Environment.NewLine);
+            BatchLogText.ScrollToEnd();
+        }));
+    }
+
+    private async void StartBatch_Click(object sender, RoutedEventArgs e)
+    {
+        if (_batchRunning) return;
+        if (!_localModel.IsPrepared)
+        {
+            MessageBox.Show(this, "Prepare the local model first.", "Local model not ready",
+                MessageBoxButton.OK, MessageBoxImage.Information);
+            return;
+        }
+
+        var language = GetSelectedSynthesisLanguage();
+        var selected = _batchItems.Where(x => x.IsSelected).ToList();
+        if (selected.Count == 0)
+        {
+            MessageBox.Show(this, "Select at least one recording to process.", "Nothing selected",
+                MessageBoxButton.OK, MessageBoxImage.Information);
+            return;
+        }
+
+        var missing = selected.Where(x => !File.Exists(x.RecordingPath)).ToList();
+        if (missing.Count > 0)
+        {
+            MessageBox.Show(this,
+                $"There are {missing.Count} selected recordings whose WAV files are missing. Reload the list after checking the local dataset folder.",
+                "Missing source recordings", MessageBoxButton.OK, MessageBoxImage.Warning);
+            return;
+        }
+
+        _batchRunning = true;
+        SetBatchControlsEnabled(false);
+        BatchLogText.Clear();
+        BatchProgressBar.Minimum = 0;
+        BatchProgressBar.Maximum = selected.Count;
+        BatchProgressBar.Value = 0;
+        var succeeded = 0;
+        var failed = 0;
+        var batchFolder = Path.Combine(_localModel.OutputDirectory,
+            $"Batch-{language}-{DateTime.Now:yyyyMMdd-HHmmss}");
+        Directory.CreateDirectory(batchFolder);
+
+        try
+        {
+            BatchStatusText.Text = $"Starting {language.ToUpperInvariant()} batch: {selected.Count} recordings.";
+            for (var index = 0; index < selected.Count; index++)
+            {
+                var item = selected[index];
+                BatchStatusText.Text = $"Processing {index + 1}/{selected.Count}: {item.Entry.PromptId}";
+                AppendBatchLog($"[{index + 1}/{selected.Count}] {item.Entry.PromptId} — {Path.GetFileName(item.RecordingPath)}");
+
+                try
+                {
+                    var safePromptId = string.Concat(item.Entry.PromptId.Select(ch =>
+                        char.IsLetterOrDigit(ch) || ch == '-' || ch == '_' ? ch : '-'));
+                    var outputPath = Path.Combine(batchFolder, $"{safePromptId}.wav");
+                    await _localModel.GenerateAsync(
+                        item.PromptText,
+                        item.RecordingPath,
+                        language,
+                        AppendBatchLog,
+                        outputPath);
+                    succeeded++;
+                    AppendBatchLog($"Saved: {outputPath}");
+                }
+                catch (Exception ex)
+                {
+                    failed++;
+                    AppendBatchLog($"FAILED {item.Entry.PromptId}: {ex.Message}");
+                }
+
+                BatchProgressBar.Value = index + 1;
+            }
+
+            BatchStatusText.Text =
+                $"Batch finished ({language.ToUpperInvariant()}): {succeeded} succeeded, {failed} failed out of {selected.Count}.";
+            AppendBatchLog("Batch completed. Original recordings were not modified.");
+            if (succeeded > 0)
+            {
+                GeneratedAudioPathText.Text = batchFolder;
+                OpenGeneratedAudioButton.IsEnabled = false;
+            }
+        }
+        finally
+        {
+            _batchRunning = false;
+            SetBatchControlsEnabled(true);
+        }
+    }
+
+    private void SetBatchControlsEnabled(bool enabled)
+    {
+        SynthesisLanguageBox.IsEnabled = enabled;
+        LoadBatchRecordingsButton.IsEnabled = enabled;
+        SelectAllBatchButton.IsEnabled = enabled;
+        SelectNoneBatchButton.IsEnabled = enabled;
+        StartBatchButton.IsEnabled = enabled && _localModel.IsPrepared;
+        GenerateSpeechButton.IsEnabled = enabled && _localModel.IsPrepared;
+        BatchRecordingsGrid.IsEnabled = enabled;
     }
 
     private void OpenGeneratedAudio_Click(object sender, RoutedEventArgs e)
