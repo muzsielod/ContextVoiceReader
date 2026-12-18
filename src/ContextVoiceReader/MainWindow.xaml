@@ -179,6 +179,9 @@
                                     Click="OpenGeneratedAudio_Click" IsEnabled="False"/>
                         </WrapPanel>
                         <TextBlock x:Name="GeneratedAudioPathText" TextWrapping="Wrap" Foreground="#526273"/>
+                        <Button x:Name="OpenBatchFolderButton" Content="Open batch output folder"
+                                Click="OpenBatchFolder_Click" HorizontalAlignment="Left"
+                                Margin="0,6,0,0" IsEnabled="False"/>
                         <Separator Margin="0,18,0,12"/>
                         <TextBlock Text="Batch generation — one recording at a time" FontSize="18" FontWeight="SemiBold"/>
                         <TextBlock Margin="0,4,0,8" TextWrapping="Wrap"
