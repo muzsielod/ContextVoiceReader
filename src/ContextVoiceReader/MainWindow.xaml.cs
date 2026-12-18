@@ -37,6 +37,7 @@ public partial class MainWindow : Window
         _prompts = PromptLibrary.Load(_language);
         _promptIndex = 0;
         ShowPrompt();
+        NextPromptButton.IsEnabled = _prompts.Count > 1;
         StatusText.Text = $"Loaded {_prompts.Count} {_language} pilot prompts.";
     }
 
@@ -52,7 +53,15 @@ public partial class MainWindow : Window
     private void NextPrompt_Click(object sender, RoutedEventArgs e)
     {
         if (_recorder.IsRecording || _prompts.Count == 0) return;
-        _promptIndex = (_promptIndex + 1) % _prompts.Count;
+
+        if (_promptIndex >= _prompts.Count - 1)
+        {
+            NextPromptButton.IsEnabled = false;
+            StatusText.Text = $"Completed all {_prompts.Count} {_language} prompts. Select the other language and click Load prompts to continue.";
+            return;
+        }
+
+        _promptIndex++;
         ShowPrompt();
     }
 
@@ -174,7 +183,8 @@ public partial class MainWindow : Window
                 ReviewStatus = "needs-human-review"
             });
 
-            StatusText.Text = $"Imported phone take. {analysis.Duration.ToString("mm\\:ss")} • {analysis.SampleRate} Hz • {analysis.BitsPerSample}-bit • peak {analysis.PeakDbfs:F1} dBFS.";
+            var relativePath = Path.GetRelativePath(_manifest.RootDirectory, destination);
+            StatusText.Text = $"Imported prompt {_promptIndex + 1}/{_prompts.Count}. Saved to {relativePath} • {analysis.Duration.ToString("mm\\:ss")} • {analysis.SampleRate} Hz • {analysis.BitsPerSample}-bit • peak {analysis.PeakDbfs:F1} dBFS.";
         }
         catch (Exception ex)
         {
