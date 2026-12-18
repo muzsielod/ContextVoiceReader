@@ -35,6 +35,51 @@ public sealed class DatasetManifestService
         return Path.Combine(folder, $"{DateTime.UtcNow:yyyyMMdd-HHmmss}_{promptId}_original{safeExtension}");
     }
 
+    public string? FindPreferredReferenceAudio(string language)
+    {
+        if (language is not ("en" or "hu"))
+            throw new ArgumentException("Only English and Hungarian reference recordings are supported.", nameof(language));
+
+        var searchRoots = new[]
+        {
+            Path.Combine(RootDirectory, "imports", language),
+            Path.Combine(RootDirectory, "recordings", language)
+        };
+
+        var files = searchRoots
+            .Where(Directory.Exists)
+            .SelectMany(root => Directory.EnumerateFiles(root, "*.wav", SearchOption.AllDirectories))
+            .Distinct(StringComparer.OrdinalIgnoreCase)
+            .ToArray();
+
+        if (files.Length == 0)
+            return null;
+
+        var naturalCandidates = files
+            .Select(path =>
+            {
+                var stem = Path.GetFileNameWithoutExtension(path);
+                var marker = stem.LastIndexOf($"_{language}-natural-", StringComparison.OrdinalIgnoreCase);
+                if (marker < 0)
+                    return (Path: path, PromptId: (string?)null);
+
+                var promptId = stem[(marker + 1)..].Split('_')[0];
+                return (Path: path, PromptId: promptId);
+            })
+            .Where(x => x.PromptId is not null)
+            .OrderBy(x => x.PromptId, StringComparer.OrdinalIgnoreCase)
+            .ThenByDescending(x => File.GetLastWriteTimeUtc(x.Path))
+            .ToArray();
+
+        // Natural-01 is the preferred reference. If it is unavailable, choose
+        // the first available natural-speaking take for that language.
+        var preferred = naturalCandidates.FirstOrDefault(x =>
+            string.Equals(x.PromptId, $"{language}-natural-01", StringComparison.OrdinalIgnoreCase));
+
+        var selected = preferred.Path ?? naturalCandidates.FirstOrDefault().Path;
+        return string.IsNullOrWhiteSpace(selected) ? null : Path.GetFullPath(selected);
+    }
+
     public async Task AddRecordingAsync(RecordingEntry entry)
     {
         Directory.CreateDirectory(RootDirectory);
