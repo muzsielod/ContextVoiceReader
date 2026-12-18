@@ -13,18 +13,23 @@ public partial class MainWindow : Window
     private readonly AudioRecordingService _recorder = new();
     private readonly DatasetManifestService _manifest = new();
     private readonly LocalModelService _localModel = new();
+    private readonly ModelSettingsService _modelSettings = new();
     private List<RecordingPrompt> _prompts = [];
     private int _promptIndex;
     private string _language = "en";
     private string _activeLanguage = "en";
     private RecordingPrompt? _activePrompt;
     private string _activeRecordingPath = "";
+    private string _activeSynthesisLanguage = "en";
 
     public MainWindow()
     {
         InitializeComponent();
         // Keep the active prompt set synchronized with the visible language selection.
         LanguageBox.SelectionChanged += LanguageBox_SelectionChanged;
+        SynthesisLanguageBox.SelectionChanged += SynthesisLanguageBox_SelectionChanged;
+        _activeSynthesisLanguage = GetSelectedSynthesisLanguage();
+        LoadReferenceAudioForLanguage(_activeSynthesisLanguage);
         DataPathText.Text = _manifest.RootDirectory;
         LocalModelStatusText.Text = _localModel.GetStatusText();
         GenerateSpeechButton.IsEnabled = _localModel.IsPrepared;
@@ -320,6 +325,50 @@ public partial class MainWindow : Window
         }
     }
 
+    private string GetSelectedSynthesisLanguage() =>
+        (SynthesisLanguageBox.SelectedItem as ComboBoxItem)?.Tag?.ToString() ?? "en";
+
+    private void SynthesisLanguageBox_SelectionChanged(object sender, SelectionChangedEventArgs e)
+    {
+        if (!IsLoaded) return;
+
+        SaveCurrentReferenceAudio();
+        _activeSynthesisLanguage = GetSelectedSynthesisLanguage();
+        LoadReferenceAudioForLanguage(_activeSynthesisLanguage);
+    }
+
+    private void LoadReferenceAudioForLanguage(string language)
+    {
+        var savedPath = _modelSettings.GetReferenceAudioPath(language);
+        if (!string.IsNullOrWhiteSpace(savedPath) &&
+            File.Exists(savedPath) &&
+            string.Equals(Path.GetExtension(savedPath), ".wav", StringComparison.OrdinalIgnoreCase))
+        {
+            ReferenceAudioPathBox.Text = Path.GetFullPath(savedPath);
+            return;
+        }
+
+        var recommendedPath = _manifest.FindPreferredReferenceAudio(language);
+        ReferenceAudioPathBox.Text = recommendedPath ?? "";
+        _modelSettings.SaveReferenceAudioPath(language, recommendedPath ?? "");
+    }
+
+    private void SaveCurrentReferenceAudio()
+    {
+        var path = ReferenceAudioPathBox.Text.Trim();
+        if (string.IsNullOrWhiteSpace(path))
+        {
+            _modelSettings.SaveReferenceAudioPath(_activeSynthesisLanguage, "");
+            return;
+        }
+
+        if (File.Exists(path) &&
+            string.Equals(Path.GetExtension(path), ".wav", StringComparison.OrdinalIgnoreCase))
+        {
+            _modelSettings.SaveReferenceAudioPath(_activeSynthesisLanguage, path);
+        }
+    }
+
     private void BrowseReferenceAudio_Click(object sender, RoutedEventArgs e)
     {
         var language = (SynthesisLanguageBox.SelectedItem as ComboBoxItem)?.Tag?.ToString() ?? "en";
@@ -340,6 +389,8 @@ public partial class MainWindow : Window
         if (dialog.ShowDialog(this) == true)
         {
             ReferenceAudioPathBox.Text = Path.GetFullPath(dialog.FileName);
+            _activeSynthesisLanguage = language;
+            SaveCurrentReferenceAudio();
         }
     }
 
@@ -352,7 +403,15 @@ public partial class MainWindow : Window
             return;
         }
 
-        var language = (SynthesisLanguageBox.SelectedItem as ComboBoxItem)?.Tag?.ToString() ?? "en";
+        var language = GetSelectedSynthesisLanguage();
+        if (!string.Equals(language, _activeSynthesisLanguage, StringComparison.OrdinalIgnoreCase))
+        {
+            SaveCurrentReferenceAudio();
+            _activeSynthesisLanguage = language;
+            LoadReferenceAudioForLanguage(language);
+        }
+        SaveCurrentReferenceAudio();
+
         GenerateSpeechButton.IsEnabled = false;
         OpenGeneratedAudioButton.IsEnabled = false;
         LocalModelStatusText.Text = "Generating speech locally with ONNX Runtime CPU…";
