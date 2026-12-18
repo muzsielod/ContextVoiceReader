@@ -1,7 +1,7 @@
 <Window x:Class="ContextVoiceReader.MainWindow"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-        Title="ContextVoiceReader — LOCAL MODEL BUILD 0.2.1" Height="760" Width="1120"
+        Title="ContextVoiceReader — LOCAL MODEL BUILD 0.2.2" Height="760" Width="1120"
         MinHeight="650" MinWidth="900" WindowStartupLocation="CenterScreen">
     <DockPanel>
         <Border DockPanel.Dock="Top" Background="#172536" Padding="20,14">
@@ -11,7 +11,7 @@
                     <ColumnDefinition Width="Auto"/>
                 </Grid.ColumnDefinitions>
                 <StackPanel Grid.Column="0" VerticalAlignment="Center">
-                    <TextBlock Text="ContextVoiceReader — BUILD 0.2.1" Foreground="White" FontSize="23" FontWeight="SemiBold"/>
+                    <TextBlock Text="ContextVoiceReader — BUILD 0.2.2" Foreground="White" FontSize="23" FontWeight="SemiBold"/>
                     <TextBlock Text="Your voice. Context-aware narration. English + Hungarian." Foreground="#C8D6E5" Margin="0,4,0,0"/>
                 </StackPanel>
                 <Button x:Name="RebuildManifestButton" Grid.Column="1"
@@ -158,7 +158,7 @@
                                 <ColumnDefinition Width="150"/>
                                 <ColumnDefinition Width="*"/>
                             </Grid.ColumnDefinitions>
-                            <TextBlock Text="Text language" VerticalAlignment="Center"/>
+                            <TextBlock Text="Language / voice reference" VerticalAlignment="Center"/>
                             <ComboBox x:Name="SynthesisLanguageBox" Grid.Column="1" Width="220"
                                       HorizontalAlignment="Left" SelectedIndex="0">
                                 <ComboBoxItem Content="English" Tag="en"/>
@@ -169,6 +169,8 @@
                         <TextBox x:Name="SynthesisTextBox" Height="110" AcceptsReturn="True"
                                  TextWrapping="Wrap" VerticalScrollBarVisibility="Auto"
                                  Text="The old clock stopped just before midnight. Somewhere beyond the window, a door opened."/>
+                        <TextBlock Margin="150,4,0,8" Foreground="#526273" TextWrapping="Wrap"
+                                   Text="Speech language is determined from the text itself. Switching language also changes the untouched sample sentence; your own edited text is preserved and is never translated automatically."/>
                         <WrapPanel Margin="0,10,0,10">
                             <Button x:Name="GenerateSpeechButton" Content="Generate speech locally"
                                     Click="GenerateSpeech_Click" MinWidth="210"
