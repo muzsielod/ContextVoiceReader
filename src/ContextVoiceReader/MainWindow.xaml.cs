@@ -200,6 +200,70 @@ public partial class MainWindow : Window
         }
     }
 
+    private async void RebuildManifest_Click(object sender, RoutedEventArgs e)
+    {
+        if (_recorder.IsRecording) return;
+
+        var confirmation = MessageBox.Show(
+            this,
+            "This will scan the existing phone WAV files under imports\\en and imports\\hu. " +
+            "It requires exactly one recognized WAV for every English and Hungarian prompt. " +
+            "The current manifest will be backed up before it is replaced. Audio files will not be moved, renamed, or deleted.\n\nContinue?",
+            "Rebuild dataset index",
+            MessageBoxButton.YesNo,
+            MessageBoxImage.Warning);
+
+        if (confirmation != MessageBoxResult.Yes) return;
+
+        RebuildManifestButton.IsEnabled = false;
+        LanguageBox.IsEnabled = false;
+        LoadPromptsButton.IsEnabled = false;
+        RecordButton.IsEnabled = false;
+        NextPromptButton.IsEnabled = false;
+        ImportPhoneButton.IsEnabled = false;
+        StatusText.Text = "Checking the existing English and Hungarian WAV folders…";
+
+        try
+        {
+            var result = await _manifest.RebuildImportedManifestAsync(
+                PromptLibrary.Load("en"),
+                PromptLibrary.Load("hu"));
+
+            var backup = string.IsNullOrWhiteSpace(result.BackupFileName)
+                ? "No previous manifest existed."
+                : $"Previous manifest backup: {result.BackupFileName}";
+
+            StatusText.Text =
+                $"Dataset index rebuilt: English {result.EnglishCount}/22, Hungarian {result.HungarianCount}/25. {backup}";
+
+            MessageBox.Show(
+                this,
+                $"The dataset index now contains {result.EnglishCount} English and {result.HungarianCount} Hungarian phone recordings.\n\n{backup}\n\nNo audio files were changed.",
+                "Dataset index rebuilt",
+                MessageBoxButton.OK,
+                MessageBoxImage.Information);
+        }
+        catch (Exception ex)
+        {
+            StatusText.Text = $"Manifest was not changed: {ex.Message}";
+            MessageBox.Show(
+                this,
+                $"The manifest was left unchanged.\n\n{ex.Message}",
+                "Dataset validation failed",
+                MessageBoxButton.OK,
+                MessageBoxImage.Warning);
+        }
+        finally
+        {
+            RebuildManifestButton.IsEnabled = true;
+            LanguageBox.IsEnabled = true;
+            LoadPromptsButton.IsEnabled = true;
+            RecordButton.IsEnabled = true;
+            NextPromptButton.IsEnabled = _prompts.Count > 1 && _promptIndex < _prompts.Count - 1;
+            ImportPhoneButton.IsEnabled = true;
+        }
+    }
+
     private void OpenDataFolder_Click(object sender, RoutedEventArgs e)
     {
         Directory.CreateDirectory(_manifest.RootDirectory);
