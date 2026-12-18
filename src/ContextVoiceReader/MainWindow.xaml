@@ -1,7 +1,7 @@
 <Window x:Class="ContextVoiceReader.MainWindow"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-        Title="ContextVoiceReader — LOCAL MODEL BUILD 0.2.2" Height="760" Width="1120"
+        Title="ContextVoiceReader — LOCAL MODEL BUILD 0.3.0" Height="760" Width="1120"
         MinHeight="650" MinWidth="900" WindowStartupLocation="CenterScreen">
     <DockPanel>
         <Border DockPanel.Dock="Top" Background="#172536" Padding="20,14">
@@ -11,7 +11,7 @@
                     <ColumnDefinition Width="Auto"/>
                 </Grid.ColumnDefinitions>
                 <StackPanel Grid.Column="0" VerticalAlignment="Center">
-                    <TextBlock Text="ContextVoiceReader — BUILD 0.2.2" Foreground="White" FontSize="23" FontWeight="SemiBold"/>
+                    <TextBlock Text="ContextVoiceReader — BUILD 0.3.0" Foreground="White" FontSize="23" FontWeight="SemiBold"/>
                     <TextBlock Text="Your voice. Context-aware narration. English + Hungarian." Foreground="#C8D6E5" Margin="0,4,0,0"/>
                 </StackPanel>
                 <Button x:Name="RebuildManifestButton" Grid.Column="1"
@@ -179,6 +179,33 @@
                                     Click="OpenGeneratedAudio_Click" IsEnabled="False"/>
                         </WrapPanel>
                         <TextBlock x:Name="GeneratedAudioPathText" TextWrapping="Wrap" Foreground="#526273"/>
+                        <Separator Margin="0,18,0,12"/>
+                        <TextBlock Text="Batch generation — one recording at a time" FontSize="18" FontWeight="SemiBold"/>
+                        <TextBlock Margin="0,4,0,8" TextWrapping="Wrap"
+                                   Text="Load the recordings for the selected language. Each WAV is paired with its exact prompt text from the prompt library, used as that item's voice reference, and synthesized in sequence. All generated files go into a new local batch folder; source WAVs are never changed."/>
+                        <WrapPanel Margin="0,4,0,8">
+                            <Button x:Name="LoadBatchRecordingsButton" Content="Load language recordings" Click="LoadBatchRecordings_Click" MinWidth="190"/>
+                            <Button x:Name="SelectAllBatchButton" Content="Select all" Click="SelectAllBatch_Click"/>
+                            <Button x:Name="SelectNoneBatchButton" Content="Select none" Click="SelectNoneBatch_Click"/>
+                            <Button x:Name="StartBatchButton" Content="Start batch" Click="StartBatch_Click" MinWidth="130" FontWeight="SemiBold" Background="#DCEBFA" IsEnabled="False"/>
+                        </WrapPanel>
+                        <TextBlock x:Name="BatchStatusText" Margin="4,2,4,8" FontWeight="SemiBold"
+                                   Text="Choose a language, load its recordings, then start the batch."/>
+                        <ProgressBar x:Name="BatchProgressBar" Height="18" Minimum="0" Maximum="1" Value="0" Margin="0,0,0,8"/>
+                        <DataGrid x:Name="BatchRecordingsGrid" Height="230" AutoGenerateColumns="False"
+                                  CanUserAddRows="False" CanUserDeleteRows="False" IsReadOnly="False"
+                                  SelectionMode="Extended" HeadersVisibility="Column" Margin="0,0,0,10">
+                            <DataGrid.Columns>
+                                <DataGridCheckBoxColumn Header="Process" Binding="{Binding IsSelected, UpdateSourceTrigger=PropertyChanged}" Width="75"/>
+                                <DataGridTextColumn Header="Prompt ID" Binding="{Binding Entry.PromptId}" IsReadOnly="True" Width="150"/>
+                                <DataGridTextColumn Header="Prompt text" Binding="{Binding PromptText}" IsReadOnly="True" Width="*"/>
+                                <DataGridTextColumn Header="Source WAV" Binding="{Binding FileName}" IsReadOnly="True" Width="180"/>
+                            </DataGrid.Columns>
+                        </DataGrid>
+                        <TextBlock Text="Batch log" FontWeight="SemiBold"/>
+                        <TextBox x:Name="BatchLogText" Margin="0,4,0,10" Height="125" IsReadOnly="True"
+                                 AcceptsReturn="True" TextWrapping="Wrap" VerticalScrollBarVisibility="Auto"/>
+
                         <TextBlock Margin="0,14,0,0" Foreground="#526273" TextWrapping="Wrap"
                                    Text="This first test evaluates basic bilingual synthesis and voice similarity. We will not assume that contextual emotion control works until we test it locally."/>
                     </StackPanel>
