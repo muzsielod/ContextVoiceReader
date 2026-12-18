@@ -19,8 +19,14 @@ public partial class MainWindow : Window
     private string _language = "en";
     private string _activeLanguage = "en";
     private RecordingPrompt? _activePrompt;
+    private const string EnglishSynthesisSample =
+        "The old clock stopped just before midnight. Somewhere beyond the window, a door opened.";
+    private const string HungarianSynthesisSample =
+        "A régi óra éjfél előtt néhány perccel megállt. Odakint, az ablakon túl, lassan kinyílt egy ajtó.";
+
     private string _activeRecordingPath = "";
     private string _activeSynthesisLanguage = "en";
+    private string _lastAutoSynthesisSample = EnglishSynthesisSample;
 
     public MainWindow()
     {
@@ -29,6 +35,7 @@ public partial class MainWindow : Window
         LanguageBox.SelectionChanged += LanguageBox_SelectionChanged;
         SynthesisLanguageBox.SelectionChanged += SynthesisLanguageBox_SelectionChanged;
         _activeSynthesisLanguage = GetSelectedSynthesisLanguage();
+        _lastAutoSynthesisSample = SynthesisTextBox.Text;
         LoadReferenceAudioForLanguage(_activeSynthesisLanguage);
         DataPathText.Text = _manifest.RootDirectory;
         LocalModelStatusText.Text = _localModel.GetStatusText();
@@ -335,7 +342,18 @@ public partial class MainWindow : Window
         SaveCurrentReferenceAudio();
         _activeSynthesisLanguage = GetSelectedSynthesisLanguage();
         LoadReferenceAudioForLanguage(_activeSynthesisLanguage);
+
+        // Update only the untouched built-in sample. Never overwrite text the user
+        // has edited or pasted; the model speaks the language of the actual text.
+        if (string.Equals(SynthesisTextBox.Text.Trim(), _lastAutoSynthesisSample, StringComparison.Ordinal))
+        {
+            _lastAutoSynthesisSample = GetSynthesisSample(_activeSynthesisLanguage);
+            SynthesisTextBox.Text = _lastAutoSynthesisSample;
+        }
     }
+
+    private static string GetSynthesisSample(string language) =>
+        language == "hu" ? HungarianSynthesisSample : EnglishSynthesisSample;
 
     private void LoadReferenceAudioForLanguage(string language)
     {
