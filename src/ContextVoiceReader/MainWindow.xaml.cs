@@ -12,6 +12,7 @@ public partial class MainWindow : Window
 {
     private readonly AudioRecordingService _recorder = new();
     private readonly DatasetManifestService _manifest = new();
+    private readonly LocalModelService _localModel = new();
     private List<RecordingPrompt> _prompts = [];
     private int _promptIndex;
     private string _language = "en";
@@ -25,6 +26,10 @@ public partial class MainWindow : Window
         // Keep the active prompt set synchronized with the visible language selection.
         LanguageBox.SelectionChanged += LanguageBox_SelectionChanged;
         DataPathText.Text = _manifest.RootDirectory;
+        LocalModelStatusText.Text = _localModel.GetStatusText();
+        GenerateSpeechButton.IsEnabled = _localModel.IsPrepared;
+        PrepareLocalModelButton.IsEnabled = !_localModel.IsPrepared;
+        PrepareLocalModelButton.Content = _localModel.IsPrepared ? "Model already prepared" : "Prepare local model";
         _recorder.LevelChanged += (_, args) =>
             Dispatcher.Invoke(() => LevelText.Text = $"Input level: {args.Rms:P0}");
         _recorder.RecordingStopped += OnRecordingStopped;
@@ -262,6 +267,138 @@ public partial class MainWindow : Window
             NextPromptButton.IsEnabled = _prompts.Count > 1 && _promptIndex < _prompts.Count - 1;
             ImportPhoneButton.IsEnabled = true;
         }
+    }
+
+
+    private void AppendModelLog(string line)
+    {
+        if (string.IsNullOrWhiteSpace(line)) return;
+
+        _ = Dispatcher.BeginInvoke(new Action(() =>
+        {
+            LocalModelLogText.AppendText(line + Environment.NewLine);
+            LocalModelLogText.ScrollToEnd();
+        }));
+    }
+
+    private async void PrepareLocalModel_Click(object sender, RoutedEventArgs e)
+    {
+        PrepareLocalModelButton.IsEnabled = false;
+        GenerateSpeechButton.IsEnabled = false;
+        ModelSetupProgress.Visibility = Visibility.Visible;
+        ModelSetupProgress.IsIndeterminate = true;
+        LocalModelLogText.Clear();
+        LocalModelStatusText.Text =
+            "Preparing the local runtime and downloading public model files. Your voice recordings are not used or uploaded.";
+
+        try
+        {
+            await _localModel.PrepareAsync(AppendModelLog);
+            LocalModelStatusText.Text = _localModel.GetStatusText();
+            GenerateSpeechButton.IsEnabled = _localModel.IsPrepared;
+            AppendModelLog("Setup verification completed.");
+        }
+        catch (Exception ex)
+        {
+            LocalModelStatusText.Text = "Local model setup failed. Your recordings were not changed.";
+            AppendModelLog(ex.Message);
+            MessageBox.Show(
+                this,
+                "The local model could not be prepared.\n\n" + ex.Message,
+                "Local model setup failed",
+                MessageBoxButton.OK,
+                MessageBoxImage.Error);
+        }
+        finally
+        {
+            ModelSetupProgress.IsIndeterminate = false;
+            ModelSetupProgress.Visibility = Visibility.Collapsed;
+            PrepareLocalModelButton.IsEnabled = !_localModel.IsPrepared;
+            PrepareLocalModelButton.Content = _localModel.IsPrepared
+                ? "Model already prepared"
+                : "Retry model setup";
+        }
+    }
+
+    private void BrowseReferenceAudio_Click(object sender, RoutedEventArgs e)
+    {
+        var language = (SynthesisLanguageBox.SelectedItem as ComboBoxItem)?.Tag?.ToString() ?? "en";
+        var preferredDirectory = Path.Combine(_manifest.RootDirectory, "imports", language);
+        if (!Directory.Exists(preferredDirectory))
+            preferredDirectory = _manifest.RootDirectory;
+        Directory.CreateDirectory(preferredDirectory);
+
+        var dialog = new OpenFileDialog
+        {
+            Title = "Choose a local voice-reference WAV",
+            Filter = "WAV audio (*.wav)|*.wav",
+            CheckFileExists = true,
+            Multiselect = false,
+            InitialDirectory = preferredDirectory
+        };
+
+        if (dialog.ShowDialog(this) == true)
+        {
+            ReferenceAudioPathBox.Text = Path.GetFullPath(dialog.FileName);
+        }
+    }
+
+    private async void GenerateSpeech_Click(object sender, RoutedEventArgs e)
+    {
+        if (!_localModel.IsPrepared)
+        {
+            MessageBox.Show(this, "Prepare the local model first.", "Local model not ready",
+                MessageBoxButton.OK, MessageBoxImage.Information);
+            return;
+        }
+
+        var language = (SynthesisLanguageBox.SelectedItem as ComboBoxItem)?.Tag?.ToString() ?? "en";
+        GenerateSpeechButton.IsEnabled = false;
+        OpenGeneratedAudioButton.IsEnabled = false;
+        LocalModelStatusText.Text = "Generating speech locally with ONNX Runtime CPU…";
+
+        try
+        {
+            var outputPath = await _localModel.GenerateAsync(
+                SynthesisTextBox.Text,
+                ReferenceAudioPathBox.Text.Trim(),
+                language,
+                AppendModelLog);
+
+            GeneratedAudioPathText.Text = outputPath;
+            OpenGeneratedAudioButton.IsEnabled = File.Exists(outputPath);
+            LocalModelStatusText.Text =
+                $"Generation completed locally ({language.ToUpperInvariant()}). No network access was enabled for inference.";
+            AppendModelLog("Generated WAV: " + outputPath);
+        }
+        catch (Exception ex)
+        {
+            LocalModelStatusText.Text = "Local speech generation failed. No upload was performed.";
+            AppendModelLog(ex.Message);
+            MessageBox.Show(
+                this,
+                "Speech generation failed.\n\n" + ex.Message,
+                "Local synthesis failed",
+                MessageBoxButton.OK,
+                MessageBoxImage.Error);
+        }
+        finally
+        {
+            GenerateSpeechButton.IsEnabled = _localModel.IsPrepared;
+        }
+    }
+
+    private void OpenGeneratedAudio_Click(object sender, RoutedEventArgs e)
+    {
+        var outputPath = GeneratedAudioPathText.Text;
+        if (string.IsNullOrWhiteSpace(outputPath) || !File.Exists(outputPath))
+        {
+            MessageBox.Show(this, "No generated WAV file is available yet.",
+                "Generated audio not found", MessageBoxButton.OK, MessageBoxImage.Information);
+            return;
+        }
+
+        Process.Start(new ProcessStartInfo(outputPath) { UseShellExecute = true });
     }
 
     private void OpenDataFolder_Click(object sender, RoutedEventArgs e)
