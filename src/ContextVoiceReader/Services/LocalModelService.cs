@@ -19,7 +19,9 @@ public sealed class LocalModelService
         File.Exists(PythonExecutable) &&
         File.Exists(InferenceScript) &&
         File.Exists(Path.Combine(SourceDirectory, "models", "MOSS-TTS-Nano-100M-ONNX", "browser_poc_manifest.json")) &&
-        File.Exists(Path.Combine(SourceDirectory, "models", "MOSS-Audio-Tokenizer-Nano-ONNX", "codec_browser_onnx_meta.json"));
+        File.Exists(Path.Combine(SourceDirectory, "models", "MOSS-Audio-Tokenizer-Nano-ONNX", "codec_browser_onnx_meta.json")) &&
+        File.Exists(SmokeTestAudio) &&
+        new FileInfo(SmokeTestAudio).Length > 44;
 
     public string GetStatusText() => IsPrepared
         ? "Ready locally. ONNX Runtime CPU model files are installed."
