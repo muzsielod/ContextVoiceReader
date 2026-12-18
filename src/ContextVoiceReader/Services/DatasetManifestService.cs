@@ -74,8 +74,8 @@ public sealed class DatasetManifestService
         var rebuilt = new List<RecordingEntry>();
         var problems = new List<string>();
 
-        AddLanguage("en", englishPrompts);
-        AddLanguage("hu", hungarianPrompts);
+        await AddLanguageAsync("en", englishPrompts);
+        await AddLanguageAsync("hu", hungarianPrompts);
 
         if (problems.Count > 0)
         {
@@ -109,13 +109,13 @@ public sealed class DatasetManifestService
             rebuilt.Count(x => x.Language == "hu"),
             backupFileName);
 
-        void AddLanguage(string language, IReadOnlyCollection<RecordingPrompt> prompts)
+        async Task AddLanguageAsync(string language, IReadOnlyCollection<RecordingPrompt> prompts)
         {
             var folder = Path.Combine(RootDirectory, "imports", language);
             var files = Directory.Exists(folder)
                 ? Directory.EnumerateFiles(folder, "*.wav", SearchOption.AllDirectories)
                     .OrderBy(x => x, StringComparer.OrdinalIgnoreCase).ToArray()
-                : [];
+                : Array.Empty<string>();
 
             var filesByPrompt = prompts.ToDictionary(x => x.Id, _ => new List<string>(), StringComparer.OrdinalIgnoreCase);
             var unknownFiles = new List<string>();
@@ -154,7 +154,7 @@ public sealed class DatasetManifestService
             foreach (var prompt in prompts)
             {
                 var file = filesByPrompt[prompt.Id][0];
-                var analysis = WaveFileAnalyzer.AnalyzeAsync(file).GetAwaiter().GetResult();
+                var analysis = await WaveFileAnalyzer.AnalyzeAsync(file);
                 var relativePath = Path.GetRelativePath(RootDirectory, file);
                 var fullPath = Path.GetFullPath(file);
                 existingByPath.TryGetValue(fullPath, out var previous);
