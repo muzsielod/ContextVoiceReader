@@ -29,6 +29,7 @@ public partial class MainWindow : Window
     private string _lastAutoSynthesisSample = EnglishSynthesisSample;
     private readonly System.Collections.ObjectModel.ObservableCollection<BatchRecordingItem> _batchItems = [];
     private bool _batchRunning;
+    private string _batchLoadedLanguage = "";
 
 
     public MainWindow()
@@ -43,6 +44,7 @@ public partial class MainWindow : Window
         DataPathText.Text = _manifest.RootDirectory;
         LocalModelStatusText.Text = _localModel.GetStatusText();
         GenerateSpeechButton.IsEnabled = _localModel.IsPrepared;
+        StartBatchButton.IsEnabled = _localModel.IsPrepared;
         PrepareLocalModelButton.IsEnabled = !_localModel.IsPrepared;
         PrepareLocalModelButton.Content = _localModel.IsPrepared ? "Model already prepared" : "Prepare local model";
         _recorder.LevelChanged += (_, args) =>
@@ -495,6 +497,7 @@ public partial class MainWindow : Window
             }
 
             foreach (var item in _batchItems) item.IsSelected = true;
+            _batchLoadedLanguage = language;
             BatchStatusText.Text = $"Loaded {_batchItems.Count} {language.ToUpperInvariant()} recordings. All are selected by default.";
             BatchProgressBar.Value = 0;
         }
@@ -536,6 +539,13 @@ public partial class MainWindow : Window
         }
 
         var language = GetSelectedSynthesisLanguage();
+        if (!string.Equals(language, _batchLoadedLanguage, StringComparison.OrdinalIgnoreCase))
+        {
+            MessageBox.Show(this, "The selected language has changed. Load its recordings before starting the batch.",
+                "Reload batch recordings", MessageBoxButton.OK, MessageBoxImage.Information);
+            return;
+        }
+
         var selected = _batchItems.Where(x => x.IsSelected).ToList();
         if (selected.Count == 0)
         {
