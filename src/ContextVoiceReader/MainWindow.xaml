@@ -1,14 +1,27 @@
 <Window x:Class="ContextVoiceReader.MainWindow"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-        Title="ContextVoiceReader — DATASET REPAIR BUILD 0.1.2" Height="760" Width="1120"
+        Title="ContextVoiceReader — DATASET REPAIR BUILD 0.1.3" Height="760" Width="1120"
         MinHeight="650" MinWidth="900" WindowStartupLocation="CenterScreen">
     <DockPanel>
         <Border DockPanel.Dock="Top" Background="#172536" Padding="20,14">
-            <StackPanel>
-                <TextBlock Text="ContextVoiceReader" Foreground="White" FontSize="24" FontWeight="SemiBold"/>
-                <TextBlock Text="Your voice. Context-aware narration. English + Hungarian." Foreground="#C8D6E5" Margin="0,4,0,0"/>
-            </StackPanel>
+            <Grid>
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*"/>
+                    <ColumnDefinition Width="Auto"/>
+                </Grid.ColumnDefinitions>
+                <StackPanel Grid.Column="0" VerticalAlignment="Center">
+                    <TextBlock Text="ContextVoiceReader — BUILD 0.1.3" Foreground="White" FontSize="23" FontWeight="SemiBold"/>
+                    <TextBlock Text="Your voice. Context-aware narration. English + Hungarian." Foreground="#C8D6E5" Margin="0,4,0,0"/>
+                </StackPanel>
+                <Button x:Name="RebuildManifestButton" Grid.Column="1"
+                        Content="REBUILD DATASET INDEX" Click="RebuildManifest_Click"
+                        FontWeight="Bold" FontSize="14" Padding="16,11"
+                        Margin="18,0,0,0" MinWidth="230"
+                        Background="#F4C95D" Foreground="#172536" BorderBrush="#F4C95D"
+                        VerticalAlignment="Center"
+                        ToolTip="Validate all 47 imported WAV files and rebuild manifest.json. The existing manifest is backed up first."/>
+            </Grid>
         </Border>
         <TabControl Margin="14">
             <TabItem Header="Voice Studio">
@@ -20,13 +33,8 @@
                             <RowDefinition Height="Auto"/>
                             <RowDefinition Height="*"/>
                         </Grid.RowDefinitions>
-                        <DockPanel Grid.Row="0" LastChildFill="False" Margin="0,0,0,8">
-                            <TextBlock Text="Recording pilot" FontSize="22" FontWeight="SemiBold" VerticalAlignment="Center"/>
-                            <Button x:Name="RebuildManifestButton" Content="REBUILD DATASET INDEX"
-                                    Click="RebuildManifest_Click" DockPanel.Dock="Right"
-                                    FontWeight="Bold" Padding="14,8" Margin="12,0,0,0"
-                                    ToolTip="Validate all 47 imported WAV files and rebuild manifest.json. The existing manifest is backed up first."/>
-                        </DockPanel>
+                        <TextBlock Grid.Row="0" Text="Recording pilot" FontSize="22"
+                                   FontWeight="SemiBold" VerticalAlignment="Center" Margin="0,0,0,8"/>
                         <TextBlock Grid.Row="1" Margin="0,8,0,16"
                                    Text="Record the short pilot first. Use a quiet room, keep the phone or microphone stationary, and speak naturally. Do not imitate an announcer."/>
                         <Grid Grid.Row="2" Margin="0,0,0,12">
@@ -83,7 +91,7 @@
                                     <TextBlock Text="Dataset maintenance" FontWeight="SemiBold"/>
                                     <TextBlock Text="Validate all 47 imported WAV files and rebuild the recording index. The current manifest is backed up first; audio files are never moved or deleted."
                                                TextWrapping="Wrap" Margin="0,4,0,0"/>
-                                    <TextBlock Text="Use the prominent REBUILD DATASET INDEX button at the top of this page to validate and rebuild the recording index."
+                                    <TextBlock Text="Use the yellow REBUILD DATASET INDEX button in the dark-blue application header to validate and rebuild the recording index."
                                                TextWrapping="Wrap" Margin="0,8,0,0"/>
                                 </StackPanel>
                             </Border>
