@@ -4,9 +4,9 @@ A Windows-first, context-aware reading and narration application designed to spe
 
 **License:** GPL-2.0-or-later.
 
-## Current milestone: Voice Studio foundation
+## Current milestone: Voice Studio and first local model adapter
 
-The first implementation provides a Windows WPF desktop shell, guided English/Hungarian pilot prompts, local microphone recording, phone WAV import, basic audio screening, a local dataset manifest and model-independent narration/synthesis interfaces.
+The application provides a Windows WPF desktop shell, guided English/Hungarian pilot prompts, local microphone recording, phone WAV import, basic audio screening, a local dataset manifest, model-independent narration/synthesis interfaces and an initial MOSS-TTS-Nano ONNX CPU adapter.
 
 The pilot is deliberately limited to approximately five minutes per language. Do not record the full dataset until the pilot has been reviewed.
 
@@ -38,10 +38,14 @@ Voice recordings are biometric personal data. The application stores recordings 
 
 Keep the dataset on an encrypted local drive, use encrypted backups, keep the private ContextVoiceDataset repository for non-sensitive schemas and metadata templates, and never put encryption keys in GitHub. See docs/PRIVACY.md.
 
+## Local model setup
+
+Open the Local model tab and choose Prepare local model. It installs a private Python runtime and downloads the public MOSS-TTS-Nano ONNX CPU model files to `%LOCALAPPDATA%`. This setup does not use or upload your recordings. After setup, select an existing local WAV reference, choose English or Hungarian, enter text and generate speech. Inference is forced offline and generated WAV files are saved under `VoiceData\Generated`.
+
 ## Architecture
 
 Document parsing, contextual narration planning and voice synthesis are separate interfaces so that a model can be replaced without rewriting the reader. See docs/ARCHITECTURE.md and docs/ROADMAP.md.
 
 ## Current limitations
 
-Speech recognition, forced alignment, phoneme scoring, narration planning and synthesis are not yet connected. Audio metrics are screening indicators, not professional acoustic certification. No voice model is bundled. Hungarian support must be verified per engine; do not assume an English-only local model supports Hungarian.
+Speech recognition, forced alignment, phoneme scoring, full narration planning and document reading are not yet connected. The Local model tab can install public MOSS-TTS-Nano model files locally and generate from a user-selected WAV reference using offline inference. The first-time public model download is approximately 764 MB. Your voice recordings are not uploaded. The actual quality of English and Hungarian voice cloning still needs local evaluation.
