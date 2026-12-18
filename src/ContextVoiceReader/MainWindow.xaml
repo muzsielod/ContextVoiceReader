@@ -109,6 +109,77 @@
                     </StackPanel>
                 </Grid>
             </TabItem>
+            <TabItem Header="Local model">
+                <ScrollViewer VerticalScrollBarVisibility="Auto">
+                    <StackPanel Margin="24" MaxWidth="900" HorizontalAlignment="Left">
+                        <TextBlock Text="MOSS-TTS-Nano — local voice cloning" FontSize="22" FontWeight="SemiBold"/>
+                        <TextBlock Margin="0,8,0,12" TextWrapping="Wrap"
+                                   Text="A compact multilingual ONNX model, run locally on the CPU. English and Hungarian are supported by the model; actual accent, pronunciation and cloning quality still need to be tested with your voice."/>
+                        <Border Background="#EEF5FB" BorderBrush="#C8D9E8" BorderThickness="1" CornerRadius="6" Padding="12" Margin="0,0,0,14">
+                            <StackPanel>
+                                <TextBlock FontWeight="SemiBold" Text="Privacy and first-time setup"/>
+                                <TextBlock Margin="0,5,0,0" TextWrapping="Wrap"
+                                           Text="The first setup downloads the public model source, a private Python runtime and approximately 764 MB of public ONNX model files to your PC. It does not read or upload your recordings. When setup is complete, speech generation runs offline. Your selected WAV is read directly from its local path and is not copied or transmitted."/>
+                                <TextBlock Margin="0,5,0,0" Foreground="#526273" TextWrapping="Wrap"
+                                           Text="Local installation: %LOCALAPPDATA%\ContextVoiceReader\ModelRuntime\MOSS-TTS-Nano"/>
+                            </StackPanel>
+                        </Border>
+                        <WrapPanel Margin="0,0,0,6">
+                            <Button x:Name="PrepareLocalModelButton" Content="Prepare local model" Click="PrepareLocalModel_Click"
+                                    MinWidth="190" FontWeight="SemiBold" Background="#DCEBFA"/>
+                            <ProgressBar x:Name="ModelSetupProgress" Width="150" Height="16" Margin="12,9,0,0"
+                                         IsIndeterminate="False" Visibility="Collapsed"/>
+                        </WrapPanel>
+                        <TextBlock x:Name="LocalModelStatusText" Margin="4,4,4,10" FontWeight="SemiBold"
+                                   Text="Model is not installed. Preparing it downloads public model files only."/>
+                        <TextBlock Text="Setup log" FontWeight="SemiBold"/>
+                        <TextBox x:Name="LocalModelLogText" Margin="0,4,0,14" Height="115" IsReadOnly="True"
+                                 AcceptsReturn="True" TextWrapping="Wrap" VerticalScrollBarVisibility="Auto"
+                                 HorizontalScrollBarVisibility="Disabled"/>
+                        <Separator Margin="0,2,0,12"/>
+                        <TextBlock Text="Generate a local voice sample" FontSize="18" FontWeight="SemiBold"/>
+                        <TextBlock Margin="0,4,0,10" TextWrapping="Wrap"
+                                   Text="Select one of your existing local WAV recordings as the voice reference. The file stays in place. The model currently uses the reference voice; this initial ONNX interface does not expose a separate emotion-instruction control."/>
+                        <Grid Margin="0,0,0,8">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="150"/>
+                                <ColumnDefinition Width="*"/>
+                                <ColumnDefinition Width="Auto"/>
+                            </Grid.ColumnDefinitions>
+                            <TextBlock Text="Reference WAV" VerticalAlignment="Center"/>
+                            <TextBox x:Name="ReferenceAudioPathBox" Grid.Column="1" Margin="0,0,8,0"
+                                     VerticalContentAlignment="Center"/>
+                            <Button Grid.Column="2" Content="Browse…" Click="BrowseReferenceAudio_Click" MinWidth="105"/>
+                        </Grid>
+                        <Grid Margin="0,0,0,8">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="150"/>
+                                <ColumnDefinition Width="*"/>
+                            </Grid.ColumnDefinitions>
+                            <TextBlock Text="Text language" VerticalAlignment="Center"/>
+                            <ComboBox x:Name="SynthesisLanguageBox" Grid.Column="1" Width="220"
+                                      HorizontalAlignment="Left" SelectedIndex="0">
+                                <ComboBoxItem Content="English" Tag="en"/>
+                                <ComboBoxItem Content="Hungarian" Tag="hu"/>
+                            </ComboBox>
+                        </Grid>
+                        <TextBlock Text="Text to speak" FontWeight="SemiBold" Margin="0,8,0,4"/>
+                        <TextBox x:Name="SynthesisTextBox" Height="110" AcceptsReturn="True"
+                                 TextWrapping="Wrap" VerticalScrollBarVisibility="Auto"
+                                 Text="The old clock stopped just before midnight. Somewhere beyond the window, a door opened."/>
+                        <WrapPanel Margin="0,10,0,10">
+                            <Button x:Name="GenerateSpeechButton" Content="Generate speech locally"
+                                    Click="GenerateSpeech_Click" MinWidth="210"
+                                    FontWeight="SemiBold" IsEnabled="False"/>
+                            <Button x:Name="OpenGeneratedAudioButton" Content="Open generated WAV"
+                                    Click="OpenGeneratedAudio_Click" IsEnabled="False"/>
+                        </WrapPanel>
+                        <TextBlock x:Name="GeneratedAudioPathText" TextWrapping="Wrap" Foreground="#526273"/>
+                        <TextBlock Margin="0,14,0,0" Foreground="#526273" TextWrapping="Wrap"
+                                   Text="This first test evaluates basic bilingual synthesis and voice similarity. We will not assume that contextual emotion control works until we test it locally."/>
+                    </StackPanel>
+                </ScrollViewer>
+            </TabItem>
             <TabItem Header="Project status">
                 <StackPanel Margin="24">
                     <TextBlock Text="Milestone 0.1 — Voice Studio foundation" FontSize="22" FontWeight="SemiBold"/>
