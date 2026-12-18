@@ -313,6 +313,7 @@ public partial class MainWindow : Window
             await _localModel.PrepareAsync(AppendModelLog);
             LocalModelStatusText.Text = _localModel.GetStatusText();
             GenerateSpeechButton.IsEnabled = _localModel.IsPrepared;
+            StartBatchButton.IsEnabled = _localModel.IsPrepared;
             AppendModelLog("Setup verification completed.");
         }
         catch (Exception ex)
