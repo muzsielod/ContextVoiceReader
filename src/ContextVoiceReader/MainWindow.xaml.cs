@@ -22,6 +22,8 @@ public partial class MainWindow : Window
     public MainWindow()
     {
         InitializeComponent();
+        // Keep the active prompt set synchronized with the visible language selection.
+        LanguageBox.SelectionChanged += LanguageBox_SelectionChanged;
         DataPathText.Text = _manifest.RootDirectory;
         _recorder.LevelChanged += (_, args) =>
             Dispatcher.Invoke(() => LevelText.Text = $"Input level: {args.Rms:P0}");
@@ -30,6 +32,12 @@ public partial class MainWindow : Window
     }
 
     private void LoadPrompts_Click(object sender, RoutedEventArgs e) => LoadPrompts();
+
+    private void LanguageBox_SelectionChanged(object sender, SelectionChangedEventArgs e)
+    {
+        if (!IsLoaded || _recorder.IsRecording) return;
+        LoadPrompts();
+    }
 
     private void LoadPrompts()
     {
@@ -184,7 +192,7 @@ public partial class MainWindow : Window
             });
 
             var relativePath = Path.GetRelativePath(_manifest.RootDirectory, destination);
-            StatusText.Text = $"Imported prompt {_promptIndex + 1}/{_prompts.Count}. Saved to {relativePath} • {analysis.Duration.ToString("mm\\:ss")} • {analysis.SampleRate} Hz • {analysis.BitsPerSample}-bit • peak {analysis.PeakDbfs:F1} dBFS.";
+            StatusText.Text = $"Imported {_language.ToUpperInvariant()} prompt {_promptIndex + 1}/{_prompts.Count} ({prompt.Id}). Saved to {relativePath} • {analysis.Duration.ToString("mm\\:ss")} • {analysis.SampleRate} Hz • {analysis.BitsPerSample}-bit • peak {analysis.PeakDbfs:F1} dBFS.";
         }
         catch (Exception ex)
         {
