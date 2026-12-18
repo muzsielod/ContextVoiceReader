@@ -34,7 +34,7 @@
                                 <ComboBoxItem Content="English" Tag="en"/>
                                 <ComboBoxItem Content="Hungarian" Tag="hu"/>
                             </ComboBox>
-                            <Button Grid.Column="2" Content="Load prompts" Click="LoadPrompts_Click"/>
+                            <Button x:Name="LoadPromptsButton" Grid.Column="2" Content="Load prompts" Click="LoadPrompts_Click"/>
                         </Grid>
                         <Grid Grid.Row="3">
                             <Grid.ColumnDefinitions>
@@ -48,7 +48,9 @@
                                             <Button x:Name="RecordButton" Content="Start recording" Click="Record_Click" Background="#DCEBFA"/>
                                             <Button x:Name="StopButton" Content="Stop" Click="Stop_Click" IsEnabled="False"/>
                                             <Button x:Name="NextPromptButton" Content="Next prompt" Click="NextPrompt_Click"/>
-                                            <Button Content="Import phone WAV" Click="ImportPhoneRecording_Click"/>
+                                            <Button x:Name="ImportPhoneButton" Content="Import phone WAV" Click="ImportPhoneRecording_Click"/>
+                                            <Button x:Name="RebuildManifestButton" Content="Rebuild dataset index" Click="RebuildManifest_Click"
+                                                    ToolTip="Back up and rebuild manifest.json from the phone WAV files currently present."/>
                                         </WrapPanel>
                                         <TextBlock x:Name="StatusText" Margin="4,10,4,0" FontWeight="SemiBold" Text="Ready. Select a language and load prompts."/>
                                         <TextBlock x:Name="LevelText" Margin="4,4,4,0" Foreground="#526273" Text="Input level: —"/>
