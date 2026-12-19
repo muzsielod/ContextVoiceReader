@@ -37,8 +37,15 @@ try {
     if ($previewText -notmatch "1 reparse links") {
         throw ("Preview did not report the junction: " + $previewText)
     }
-    if ($previewText -notmatch [regex]::Escape($JunctionPath)) {
-        throw ("Preview did not identify the junction path: " + $previewText)
+    $jsonStart = $previewText.IndexOf("[")
+    if ($jsonStart -lt 0) {
+        throw ("Preview did not include its structured target report: " + $previewText)
+    }
+    $previewJson = $previewText.Substring($jsonStart)
+    $previewReport = @($previewJson | ConvertFrom-Json)
+    $runtimeReport = $previewReport | Where-Object { $_.Path -eq $RuntimeRoot }
+    if ($null -eq $runtimeReport -or $runtimeReport.ReparsePaths -notmatch [regex]::Escape($JunctionPath)) {
+        throw ("Preview did not identify the junction path in its structured report: " + $previewText)
     }
 
     $applyOutput = & $PowerShellExe -NoProfile -File $CleanupScript -Apply 2>&1
