@@ -3,6 +3,8 @@ namespace ContextVoiceReader.Models;
 public sealed class GeneratedAudioQualityItem
 {
     public string FullPath { get; init; } = "";
+    public string ReferenceAudioPath { get; init; } = "";
+    public string ReferenceFileName { get; init; } = "";
     public string RelativePath { get; init; } = "";
     public string FileName { get; init; } = "";
     public string Language { get; init; } = "—";
