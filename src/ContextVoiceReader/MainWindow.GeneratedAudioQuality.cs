@@ -27,6 +27,7 @@ public partial class MainWindow
         GeneratedAudioQualityStatusText.Text = "Scanning generated WAV files locally…";
         GeneratedAudioQualityGrid.ItemsSource = null;
         _generatedQualityItems.Clear();
+        ClearOfflineSpeechRecognitionResults();
 
         try
         {
@@ -84,6 +85,7 @@ public partial class MainWindow
                 selected is not null && File.Exists(selected.FullPath);
             OpenSelectedReferenceAudioButton.IsEnabled =
                 selected is not null && File.Exists(selected.ReferenceAudioPath);
+            UpdateSpeechRecognitionAvailability();
         }
     }
 
