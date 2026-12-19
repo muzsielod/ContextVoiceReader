@@ -42,6 +42,7 @@ public partial class MainWindow : Window
         _completeVoiceValidation = new CompleteVoiceValidationService(
             _manifest, _mossV15, _generatedAudioQuality, _offlineSpeechRecognition);
         InitializeCompleteVoiceValidation();
+        InitializeVoiceTraining();
         // Keep the active prompt set synchronized with the visible language selection.
         LanguageBox.SelectionChanged += LanguageBox_SelectionChanged;
         SynthesisLanguageBox.SelectionChanged += SynthesisLanguageBox_SelectionChanged;
@@ -429,7 +430,7 @@ public partial class MainWindow : Window
 
     private async void GenerateSpeech_Click(object sender, RoutedEventArgs e)
     {
-        if (_completeValidationRunning) return;
+        if (_completeValidationRunning || _voiceTrainingBusy) return;
         if (!_localModel.IsPrepared)
         {
             MessageBox.Show(this, "Prepare the local model first.", "Local model not ready",
@@ -540,7 +541,7 @@ public partial class MainWindow : Window
 
     private async void StartBatch_Click(object sender, RoutedEventArgs e)
     {
-        if (_batchRunning || _completeValidationRunning) return;
+        if (_batchRunning || _completeValidationRunning || _voiceTrainingBusy) return;
         if (!_localModel.IsPrepared)
         {
             MessageBox.Show(this, "Prepare the local model first.", "Local model not ready",
@@ -636,16 +637,18 @@ public partial class MainWindow : Window
 
     private void SetBatchControlsEnabled(bool enabled)
     {
-        SynthesisLanguageBox.IsEnabled = enabled;
-        LoadBatchRecordingsButton.IsEnabled = enabled;
-        SelectAllBatchButton.IsEnabled = enabled;
-        SelectNoneBatchButton.IsEnabled = enabled;
-        StartBatchButton.IsEnabled = enabled && _localModel.IsPrepared;
-        GenerateSpeechButton.IsEnabled = enabled && _localModel.IsPrepared;
-        BatchRecordingsGrid.IsEnabled = enabled;
-        AnalyzeGeneratedAudioButton.IsEnabled = enabled;
+        var canInteract = enabled && !_voiceTrainingBusy;
+        SynthesisLanguageBox.IsEnabled = canInteract;
+        LoadBatchRecordingsButton.IsEnabled = canInteract;
+        SelectAllBatchButton.IsEnabled = canInteract;
+        SelectNoneBatchButton.IsEnabled = canInteract;
+        StartBatchButton.IsEnabled = canInteract && _localModel.IsPrepared;
+        GenerateSpeechButton.IsEnabled = canInteract && _localModel.IsPrepared;
+        BatchRecordingsGrid.IsEnabled = canInteract;
+        AnalyzeGeneratedAudioButton.IsEnabled = canInteract;
         UpdateSpeechRecognitionAvailability();
         UpdateCompleteVoiceValidationAvailability();
+        UpdateVoiceTrainingAvailability();
     }
 
     private void OpenBatchFolder_Click(object sender, RoutedEventArgs e)
@@ -682,6 +685,7 @@ public partial class MainWindow : Window
 
     protected override async void OnClosed(EventArgs e)
     {
+        if (_voiceTraining.CanRequestStop) _voiceTraining.RequestStop();
         StopAudioComparisonPlayback(updateStatus: false);
         if (_recorder.IsRecording) await _recorder.StopAsync();
         _recorder.Dispose();

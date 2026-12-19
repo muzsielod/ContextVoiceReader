@@ -4,7 +4,9 @@ A Windows-first, context-aware reading and narration application designed to spe
 
 **Application license:** GPL-2.0-or-later.
 
-## Current milestone: 0.6.0 — Complete bilingual voice validation
+## Current milestone: 0.7.0 — Experimental local voice training preview
+
+The 0.7.0 preview adds a separate local MOSS v1.5 LoRA training component. The 0.6.0 complete bilingual validation workflow remains available and unchanged. The trainer creates an experimental adapter; merging/exporting it and integrating reference-free generation into the Reader are follow-up milestones.
 
 The primary validation engine is **MOSS-TTS-Local-Transformer v1.5**, using the OpenMOSS local GGUF runtime on CPU. The application keeps the previous MOSS-TTS-Nano ONNX adapter as an optional legacy comparison path.
 
@@ -22,6 +24,47 @@ Each run writes generated WAVs under a new VoiceData\Generated\Validation-* dire
 
 The status labels are automated screening results, not approval of a cloned voice. **PASS** means the configured technical, transcript and pacing thresholds were met; **REVIEW** means one or more measures needs attention; **FAIL** means a critical check failed. Listen to the original/generated pairs before deciding whether the voice sounds natural and sufficiently similar.
 
+
+## 0.7.0 — Experimental local MOSS v1.5 LoRA training
+
+A separate **Voice training** tab adds an experimental CPU-first parameter-efficient fine-tuning workflow. It does not replace the current v1.5 reference-conditioned inference workflow.
+
+The component uses the official Hugging Face MOSS-TTS-Local-Transformer-v1.5 BF16 checkpoint and MOSS Audio Tokenizer v2, pinned to immutable revisions:
+
+- Base checkpoint: OpenMOSS-Team/MOSS-TTS-Local-Transformer-v1.5 at revision d6c6076c164060c822fbc6ef9fce409cb5f99cc6 (approximately 9.12 GB).
+- Audio tokenizer: OpenMOSS-Team/MOSS-Audio-Tokenizer-v2 at revision f6e20e543b33d2c252a7ef71bdf8aa71e5ff9169 (approximately 8.5 GB).
+- The two public model assets require approximately **17.6 GB additional download and disk space**, plus a separate Python 3.12 environment and CPU-only PyTorch/Transformers/PEFT dependencies.
+- Training runtime path: %LOCALAPPDATA%\ContextVoiceReader\ModelRuntime\MOSS-VoiceTraining.
+- Training workspace: %LOCALAPPDATA%\ContextVoiceReader\VoiceData\Training.
+
+The workflow:
+
+1. Creates a dedicated Python 3.12 / PyTorch CPU / Transformers 5 / PEFT environment, separate from Whisper and legacy MOSS-TTS-Nano.
+2. Downloads the pinned public BF16 base model and audio tokenizer. Setup does not read user recordings.
+3. Runs a CPU/RAM preflight, including a BF16 forward/backward probe and a conservative available-memory threshold before loading the 4B model.
+4. Reads the indexed English and Hungarian WAV recordings locally and encodes them one at a time into MOSS v1.5 audio codes.
+5. Creates a deterministic train/validation split grouped by prompt ID. Multiple takes of the same prompt cannot cross the split.
+6. Builds no-reference supervised training samples containing audio codes, transcript text and the English / Hungarian language tag. No reference-audio field is used in the training prompt.
+7. Injects LoRA adapters into the global Qwen3 linear layers and local audio decoder linear layers. The original base-model parameters remain frozen.
+8. Saves adapter weights, metadata and optimizer state locally. The app can request a safe stop after a training step and resume from latest.json.
+
+The initial UI maximum is **3 total optimizer steps** as a feasibility smoke test. To continue, increase the total target (for example, from 3 to 20) and run again; the trainer resumes the existing checkpoint rather than starting from zero. The Stop button requests a safe stop after the current step is checkpointed.
+
+### Hardware expectations and limitations
+
+The official full-model MOSS fine-tuning recipe updates all model parameters and is not suitable for this 24 GB CPU-only target. This experimental component uses LoRA so that gradients and optimizer state are created only for the adapters. However, the 4B BF16 model still needs to be loaded and every forward/backward pass still executes on the CPU. Training may be extremely slow, and the 24 GB machine may still fail the available-memory preflight depending on what else is running. Additional time cannot overcome an insufficient memory limit.
+
+The training code is an experimental custom adaptation of the official MOSS v1.5 SFT loss and dataset packing approach. It is not the official OpenMOSS full fine-tuning trainer. Training loss is not a voice-quality score, and the 47 recordings are a small pilot dataset. More clean, diverse recordings may be needed. Inspect and correct transcripts and review audio before longer training.
+
+**Important integration limitation:** the output is a PEFT LoRA adapter and local optimizer checkpoint. The existing pwilkin/openmoss Q8 GGUF runtime does not load this adapter directly. Adapter merge/export, GGUF conversion and no-reference reader integration are subsequent work and must be validated before the adapter can be used as the main reading voice. This milestone does not claim that a trained voice can already be deployed by the current Reader.
+
+### Privacy and storage
+
+All user recordings, transcript manifests, audio-code datasets, adapters and optimizer checkpoints remain under the user's local %LOCALAPPDATA% directory. No user audio, training manifest, adapter, checkpoint or transcript is uploaded to GitHub, Hugging Face, Ollama or another service. Public pretrained model files and software dependencies are downloaded to the PC. Original WAV files are read only and are never moved or rewritten.
+
+The legacy MOSS-TTS-Nano runtime and existing Q8 inference model are intentionally preserved. No residual-data cleanup runs as part of training setup.
+
+
 ## Model and local runtime
 
 - TTS model: OpenMOSS **MOSS-TTS-Local-Transformer v1.5**, including official English and Hungarian language support and zero-shot reference-audio cloning.
@@ -38,7 +81,7 @@ The application binds the local OpenMOSS HTTP server exclusively to 127.0.0.1 an
 
 - Windows 10/11 x64
 - .NET 8 SDK for development (not required for the self-contained published app)
-- Approximately 12 GB free disk space for the v1.5 TTS runtime/model package and Whisper model, plus temporary download/cache space
+- Approximately 12 GB free disk space for v1.5 inference and Whisper; allow at least 22 GB additional free space before preparing the separate 17.6 GB training assets
 - 24 GB RAM is the expected target for the Q8 model on CPU; runtime speed must be measured on the actual PC
 
 The model is loaded once per complete synthesis batch, not once per prompt. CPU performance and the final speech quality still require validation on the target machine; upstream benchmark numbers are not a guarantee of performance on every CPU.
