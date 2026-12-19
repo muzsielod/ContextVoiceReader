@@ -226,6 +226,7 @@ def main() -> int:
     parser.add_argument("--output-json", required=True, type=Path)
     parser.add_argument("--cpu-threads", type=int, default=8)
     parser.add_argument("--minimum-candidates-per-language", type=int, default=10)
+    parser.add_argument("--languages", nargs="+", choices=("en", "hu"), default=("en", "hu"))
     args = parser.parse_args()
     if args.minimum_candidates_per_language < 1:
         raise ValueError("--minimum-candidates-per-language must be positive.")
@@ -263,7 +264,7 @@ def main() -> int:
             log("  AUTO-EXCLUDED: " + "; ".join(result["reasons"]))
 
     by_language = {}
-    for language in ("en", "hu"):
+    for language in args.languages:
         language_results = [row for row in results if row["language"] == language]
         included = [row for row in language_results if row["included"]]
         by_language[language] = {
@@ -294,7 +295,8 @@ def main() -> int:
         },
         "languages": by_language,
         "items": results,
-        "trainingReady": all(by_language[language]["included"] >= args.minimum_candidates_per_language for language in ("en", "hu")),
+        "requiredLanguages": list(args.languages),
+        "trainingReady": all(by_language[language]["included"] >= args.minimum_candidates_per_language for language in args.languages),
         "privacy": "Whisper ran locally. Original WAV files were read only and were not uploaded or modified.",
     }
     output_path = args.output_json.resolve()
