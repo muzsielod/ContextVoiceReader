@@ -87,7 +87,7 @@ public sealed class CompleteVoiceValidationService
         if (!_asr.IsPrepared)
             throw new InvalidOperationException("Prepare offline Whisper speech recognition first.");
 
-        var runId = DateTime.Now.ToString("yyyyMMdd-HHmmss", CultureInfo.InvariantCulture);
+        var runId = DateTime.Now.ToString("yyyyMMdd-HHmmss-fff", CultureInfo.InvariantCulture);
         var generatedRoot = Path.Combine(_manifest.RootDirectory, "Generated");
         var validationRoot = Path.Combine(generatedRoot, "Validation-" + runId);
         Directory.CreateDirectory(validationRoot);
@@ -206,7 +206,8 @@ public sealed class CompleteVoiceValidationService
                 asrItem?.Language,
                 genWer,
                 werDelta,
-                speechRateRatio);
+                speechRateRatio,
+                referenceTiming is null || generatedTiming is null);
             if (issues.Count == 0)
                 issues.Add("No automated warning. Listen to the A/B pair before approving voice naturalness and identity.");
 
@@ -326,7 +327,8 @@ public sealed class CompleteVoiceValidationService
         string? language,
         double? generatedWer,
         double? werDelta,
-        double speechRateRatio)
+        double speechRateRatio,
+        bool timingIncomplete)
     {
         if (generationFailed ||
             string.Equals(qualityStatus, "FAIL", StringComparison.OrdinalIgnoreCase) ||
@@ -343,7 +345,7 @@ public sealed class CompleteVoiceValidationService
 
         if (!string.Equals(qualityStatus, "PASS", StringComparison.OrdinalIgnoreCase) ||
             generatedWer is null || generatedWer > 10 ||
-            werDelta is > 5 ||
+            werDelta is > 5 || timingIncomplete ||
             speechRateRatio > 0 && (speechRateRatio < 0.70 || speechRateRatio > 1.40))
             return "REVIEW";
 
@@ -488,5 +490,4 @@ naturalness or speaker identity. Listen to the original/generated A/B pairs befo
     private static string N(double value) => value.ToString("F1", CultureInfo.InvariantCulture);
     private static string N(double? value) => value.HasValue ? N(value.Value) : "";
 
-    private static string? _unusedForCompiler = null;
 }
