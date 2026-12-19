@@ -10,6 +10,9 @@ import random
 import sys
 import time
 from pathlib import Path
+
+import numpy as np
+import soundfile as sf
 from typing import Any
 
 import psutil
@@ -19,6 +22,54 @@ from transformers import AutoModel, AutoTokenizer
 
 def log(message: str) -> None:
     print(f"[MOSS dataset] {message}", flush=True)
+
+
+def install_torchaudio_soundfile_decoder(processor_module: Any) -> None:
+    """
+    Route the MOSS processor's local audio reads through SoundFile.
+
+    TorchAudio 2.9 delegates torchaudio.load() to the optional TorchCodec
+    package. The training runtime already includes SoundFile, which can read
+    our local WAV recordings without TorchCodec or a separate FFmpeg install.
+    MOSS still performs its normal sample-rate conversion and audio encoding.
+    """
+    torchaudio_module = getattr(processor_module, "torchaudio", None)
+    if torchaudio_module is None or not hasattr(torchaudio_module, "load"):
+        raise RuntimeError("The pinned MOSS processor does not expose torchaudio.load for the WAV decoder.")
+
+    def load_with_soundfile(
+        uri: str | os.PathLike[str],
+        frame_offset: int = 0,
+        num_frames: int = -1,
+        normalize: bool = True,
+        channels_first: bool = True,
+        format: str | None = None,
+        buffer_size: int = 4096,
+        backend: str | None = None,
+        **_kwargs: Any,
+    ) -> tuple[torch.Tensor, int]:
+        del normalize, format, buffer_size, backend
+        if not isinstance(uri, (str, os.PathLike)):
+            raise TypeError("MOSS training audio must be a local WAV file path.")
+        if frame_offset < 0:
+            raise ValueError("Audio frame_offset cannot be negative.")
+
+        requested_frames = -1 if num_frames is None or num_frames < 0 else int(num_frames)
+        samples, sample_rate = sf.read(
+            os.fspath(uri),
+            start=int(frame_offset),
+            frames=requested_frames,
+            dtype="float32",
+            always_2d=True,
+        )
+        # SoundFile returns [frames, channels]; TorchAudio returns [channels, frames].
+        waveform = torch.from_numpy(np.ascontiguousarray(samples.T, dtype=np.float32))
+        if not channels_first:
+            waveform = waveform.transpose(0, 1).contiguous()
+        return waveform, int(sample_rate)
+
+    torchaudio_module.load = load_with_soundfile
+    log("Using SoundFile/Libsndfile for local WAV decoding; TorchCodec and system FFmpeg are not required.")
 
 
 def load_moss_package(model_directory: Path):
@@ -40,6 +91,7 @@ def load_moss_package(model_directory: Path):
 
     config_module = importlib.import_module(f"{package_name}.configuration_moss_tts")
     processor_module = importlib.import_module(f"{package_name}.processing_moss_tts")
+    install_torchaudio_soundfile_decoder(processor_module)
     return config_module.MossTTSLocalConfig, processor_module.MossTTSLocalProcessor
 
 
