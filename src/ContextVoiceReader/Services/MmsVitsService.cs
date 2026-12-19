@@ -12,7 +12,6 @@ public sealed record MmsLanguageDatasetReadiness(
     int UniquePromptCount,
     int ApprovedCount,
     int NeedsReviewCount,
-    int RejectedCount,
     int InvalidCount,
     int DuplicatePromptCount,
     double TotalDurationSeconds,
@@ -38,7 +37,7 @@ public sealed record MmsDatasetReadiness(
                 $"{language.Language}: {language.RecordingCount} valid WAV(s), " +
                 $"{language.UniquePromptCount} unique prompt(s), " +
                 $"{TimeSpan.FromSeconds(language.TotalDurationSeconds):mm\\:ss} total audio, " +
-                $"{language.ApprovedCount} approved / {language.NeedsReviewCount} needing review / {language.RejectedCount} rejected.");
+                $"{language.ApprovedCount} approved / {language.NeedsReviewCount} needing review.");
             if (language.SampleRates.Count > 0)
                 lines.Add($"  Sample rates: {string.Join(", ", language.SampleRates)} Hz.");
             if (language.InvalidCount > 0 || language.DuplicatePromptCount > 0)
@@ -235,7 +234,6 @@ public sealed class MmsVitsService
             var validCount = 0;
             var approvedCount = 0;
             var needsReviewCount = 0;
-            var rejectedCount = 0;
             var invalidCount = 0;
             var duplicates = 0;
             double totalDuration = 0;
@@ -304,8 +302,6 @@ public sealed class MmsVitsService
                     sampleRates.Add(analysis.SampleRate);
                     if (string.Equals(entry.ReviewStatus, "approved", StringComparison.OrdinalIgnoreCase))
                         approvedCount++;
-                    else if (string.Equals(entry.ReviewStatus, "rejected", StringComparison.OrdinalIgnoreCase))
-                        rejectedCount++;
                     else
                         needsReviewCount++;
                 }
@@ -322,7 +318,6 @@ public sealed class MmsVitsService
                 seenPrompts.Count,
                 approvedCount,
                 needsReviewCount,
-                rejectedCount,
                 invalidCount,
                 duplicates,
                 totalDuration,
