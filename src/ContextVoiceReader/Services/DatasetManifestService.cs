@@ -109,6 +109,44 @@ public sealed class DatasetManifestService
         File.Move(temp, ManifestPath, true);
     }
 
+    public async Task SetReviewStatusAsync(string recordingId, string reviewStatus)
+    {
+        if (string.IsNullOrWhiteSpace(recordingId))
+            throw new ArgumentException("A recording ID is required.", nameof(recordingId));
+
+        var normalizedStatus = reviewStatus?.Trim().ToLowerInvariant();
+        if (normalizedStatus is not ("approved" or "needs-human-review" or "rejected"))
+            throw new ArgumentOutOfRangeException(
+                nameof(reviewStatus),
+                "Review status must be approved, needs-human-review or rejected.");
+
+        if (!File.Exists(ManifestPath))
+            throw new FileNotFoundException("The local voice manifest was not found.", ManifestPath);
+
+        await using var input = File.OpenRead(ManifestPath);
+        var entries = await JsonSerializer.DeserializeAsync<List<RecordingEntry>>(input) ?? [];
+        var entry = entries.FirstOrDefault(x =>
+            string.Equals(x.Id, recordingId, StringComparison.OrdinalIgnoreCase));
+        if (entry is null)
+            throw new InvalidOperationException("The selected recording is no longer present in the manifest.");
+
+        entry.ReviewStatus = normalizedStatus;
+
+        var temp = ManifestPath + ".review.tmp";
+        try
+        {
+            await using (var output = File.Create(temp))
+                await JsonSerializer.SerializeAsync(output, entries, JsonOptions);
+            File.Move(temp, ManifestPath, true);
+        }
+        catch
+        {
+            if (File.Exists(temp))
+                File.Delete(temp);
+            throw;
+        }
+    }
+
     public async Task<DatasetReconciliationResult> RebuildImportedManifestAsync(
         IReadOnlyCollection<RecordingPrompt> englishPrompts,
         IReadOnlyCollection<RecordingPrompt> hungarianPrompts)
