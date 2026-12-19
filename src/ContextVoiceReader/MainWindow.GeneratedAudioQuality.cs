@@ -56,7 +56,7 @@ public partial class MainWindow
 
             GeneratedAudioQualityStatusText.Text =
                 $"Checked {items.Count} WAV files: {passed} PASS, {review} REVIEW, {failed} FAIL. " +
-                "PASS means basic signal checks only; listen to the clips to judge words and voice similarity.";
+                "PASS means basic signal checks only. Use offline transcript comparison for word recognition; listen for naturalness and voice similarity.";
             QualityReportPathText.Text = "Local CSV report: " + reportPath;
         }
         catch (Exception ex)
