@@ -27,7 +27,7 @@ public sealed class GeneratedAudioQualityService
             var fullPath = Path.GetFullPath(file);
             var (language, promptId) = IdentifyBatchItem(fullPath);
             var expectedText = "";
-            if (language is "en" or "hu" &&
+            if ((language == "en" || language == "hu") &&
                 !string.IsNullOrWhiteSpace(promptId) &&
                 promptMaps[language].TryGetValue(promptId, out var prompt))
             {
@@ -144,7 +144,7 @@ public sealed class GeneratedAudioQualityService
                 continue;
 
             var parts = directory.Name.Split('-', 3, StringSplitOptions.RemoveEmptyEntries);
-            var language = parts.Length >= 2 && parts[1] is "en" or "hu" ? parts[1] : "";
+            var language = parts.Length >= 2 && (parts[1] == "en" || parts[1] == "hu") ? parts[1] : "";
             return (language, Path.GetFileNameWithoutExtension(fullPath));
         }
 
