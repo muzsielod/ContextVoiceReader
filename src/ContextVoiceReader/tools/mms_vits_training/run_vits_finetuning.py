@@ -1133,6 +1133,8 @@ def main():
                 loss_disc, loss_real_disc, loss_fake_disc = discriminator_loss(
                     discriminator_target, discriminator_candidate
                 )
+                if not torch.isfinite(loss_disc).all():
+                    raise FloatingPointError("Non-finite MMS-VITS discriminator loss; stopping before optimizer update.")
 
                 # backpropagate
                 accelerator.backward(loss_disc * training_args.weight_disc)
@@ -1169,8 +1171,8 @@ def main():
                     + loss_fmaps * training_args.weight_fmaps
                     + loss_gen * training_args.weight_gen
                 )
-                if not torch.isfinite(loss_disc).all() or not torch.isfinite(total_generator_loss).all():
-                    raise FloatingPointError("Non-finite MMS-VITS training loss; stopping before saving an invalid model.")
+                if not torch.isfinite(total_generator_loss).all():
+                    raise FloatingPointError("Non-finite MMS-VITS generator loss; stopping before optimizer update.")
 
                 # backpropagate
                 accelerator.backward(total_generator_loss)
