@@ -4,57 +4,75 @@ A Windows-first, context-aware reading and narration application designed to spe
 
 **Application license:** GPL-2.0-or-later.
 
-## Current milestone: 0.7.1 — safer voice-model evaluation and training cleanup
+## Current milestone: 0.8.0 — MMS-VITS bilingual CPU evaluation
 
-The 0.6.0 bilingual synthesis-validation workflow remains available. The previously added MOSS v1.5 CPU LoRA training experiment has been **retired for the Ryzen 9 6900HX CPU target**. The first actual training step took about 62 minutes and the next step produced a non-finite loss. A tiny BF16 support check had not been a useful measure of full-model throughput.
+The failed MOSS v1.5 BF16 CPU LoRA training experiment is retired for the Ryzen 9 6900HX target. The first actual optimizer step took about 62 minutes and the next step produced a non-finite loss. Its dedicated training runtime and workspace can be removed using the guarded MOSS cleanup action.
 
-The Voice training tab in this preview disables the MOSS runtime, dataset-preparation and training controls. It adds a confirmed cleanup action for the failed MOSS training-only files.
+The replacement candidate is Meta's **Massively Multilingual Speech (MMS) VITS** family:
 
-### Cleanup scope
+- English generator: facebook/mms-tts-eng.
+- Hungarian generator: facebook/mms-tts-hun.
+- These are separate, language-specific, single-speaker checkpoints rather than one bilingual checkpoint.
+- Each generator is approximately 145 MB / 36.3 million parameters.
+- The model cards identify the architecture as VITS and expose the checkpoints through Hugging Face Transformers.
+- The models and fine-tuned derivatives are licensed **CC BY-NC 4.0** (non-commercial use only).
 
-The cleanup action removes these two dedicated local directories in full:
+This milestone downloads the two public base generators into a new isolated local runtime, verifies their model files and configuration, and measures CPU-only synthesis for short English and Hungarian samples. It also checks the existing recording manifest and reads the WAV files to report counts, durations, sample rates, review status and data issues.
 
-- `%LOCALAPPDATA%\ContextVoiceReader\ModelRuntime\MOSS-VoiceTraining` — dedicated Python/uv environment, MOSS BF16 checkpoint, audio tokenizer, Hugging Face and uv caches.
-- `%LOCALAPPDATA%\ContextVoiceReader\VoiceData\Training` — the entire retired training workspace, including encoded audio-code data, manifests, partial files, runs, checkpoints and markers.
+**This is not personal-voice training yet.** The downloaded base checkpoints speak in their pretrained voices. The benchmark does not use any of the user's recordings. A later adaptation stage is required to create persistent English and Hungarian single-speaker models that sound like the user.
 
-It does **not** remove source WAV recordings under `VoiceData\imports`, their language manifests, generated speech and reports, Whisper-ASR, MOSS-TTS-Nano or the separate Q8 OpenMOSS inference runtime. Other folders under `VoiceData` are outside the cleanup allow-list.
+### Fine-tuning feasibility
 
-The cleanup has a read-only size preview before confirmation. It walks ordinary directories without following reparse points; symlinks/junctions inside the dedicated roots are removed as link objects, not traversed. Their targets are not followed. The cleanup refuses either top-level cleanup root if it is itself a reparse point.
+The published VITS/MMS fine-tuning guide describes good results with roughly 80–150 samples and a training setup with about 83 million generator-plus-discriminator parameters, using one GPU. This is an example recipe, not a hard minimum or a guarantee.
 
-### Smaller bilingual model under evaluation: MMS-VITS
+The current pilot contains 22 English and 25 Hungarian recordings. Because the language checkpoints are trained separately, each language currently has fewer samples than the guide's example range. The app reports the actual file counts and total duration; it does not automatically approve the dataset or start training.
 
-The current candidate is Meta's MMS VITS family:
+No MMS trainer is enabled in this milestone. We will decide whether to add a bounded training smoke test only after reviewing:
+1. CPU synthesis speed (load time, generation time and real-time factor) for both languages.
+2. Actual duration, technical validity and review status of each local recording set.
+3. Whether a CPU training test is practical on the Ryzen 9 6900HX without repeating the previous long-running failure.
 
-- English generator checkpoint: `facebook/mms-tts-eng`.
-- Hungarian generator checkpoint: `facebook/mms-tts-hun`.
-- Each public generator checkpoint is about 145 MB and 36.3 million parameters. They are separate language-specific models, not one shared bilingual model.
-- The upstream fine-tuning recipe adds a discriminator, describes an approximately 83-million-parameter training system and recommends one GPU. It also recommends around 80–150 recordings; the current local pilot contains 22 English and 25 Hungarian samples.
-- The MMS checkpoints and derived fine-tunes are licensed CC BY-NC 4.0 (non-commercial use only).
+### Local runtime and privacy
 
-This is a research candidate, **not yet a validated CPU trainer**. The upstream GPU-oriented recipe uses Accelerate, but CPU speed and Windows compatibility still need a small local benchmark before any model download or training run is enabled. No MMS weights are downloaded by this preview. The target is two compact, single-speaker checkpoints that can synthesize without a reference WAV on each request once speaker fine-tuning and reader integration are proven.
+MMS-VITS uses a dedicated private Python 3.12 environment and CPU-only PyTorch runtime under:
 
-All recordings, manifests, encoded datasets, model weights and training outputs remain local. No voice data or trained model is uploaded.
+%LOCALAPPDATA%\ContextVoiceReader\ModelRuntime\MMS-VITS
 
-## Model and local runtime
+The public generator files are resolved to a Hugging Face commit revision and downloaded with SHA-256 values recorded locally. The first-time setup requires an internet connection. Once setup completes, the synthesis benchmark is forced offline and to CPU.
 
-- TTS model: OpenMOSS **MOSS-TTS-Local-Transformer v1.5**, including official English and Hungarian language support and zero-shot reference-audio cloning.
-- Inference runtime: [pwilkin/openmoss](https://github.com/pwilkin/openmoss), Windows Vulkan release v0.3.0, used with explicit CPU execution (--n-gpu-layers 0 --aux-cpu).
-- Quantized model: Q8 backbone and codec/tokenizer sidecar from [ilintar/moss-tts-local-gguf](https://huggingface.co/ilintar/moss-tts-local-gguf), pinned to revision 9bfc4d52c9b2e8ee61c12384cbe606212bc743f7.
-- TTS public model files: approximately 4.65 GB backbone + 4.46 GB sidecar (approximately 9.1 GB total).
-- The Windows runtime archive, model files and setup dependencies are downloaded and SHA-256 verified by the setup script.
-- Output is 48 kHz stereo WAV from the v1.5 Local model.
-- Whisper: faster-whisper 1.2.1 / CTranslate2 CPU INT8 using the multilingual large-v3-turbo model pinned to 0a363e9161cbc7ed1431c9597a8ceaf0c4f78fcf in [dropbox-dash/faster-whisper-large-v3-turbo](https://huggingface.co/dropbox-dash/faster-whisper-large-v3-turbo). Model download is approximately 1.62 GB.
+Generated benchmark WAVs and JSON reports are written under:
 
-The application binds the local OpenMOSS HTTP server exclusively to 127.0.0.1 and sends reference WAV bytes only to that local process. Whisper runs on the PC in offline mode after setup. Neither engine sends recordings to a remote service. The AMD iGPU is not used; the v1.5 inference is configured for CPU.
+%LOCALAPPDATA%\ContextVoiceReader\VoiceData\Generated\MMS-VITS
+
+The dataset readiness audit reads the existing manifest and WAV files locally but does not move, edit, encode or upload them. All user recordings, manifests, transcripts, generated voice data, fine-tuned weights and checkpoints stay on the PC. No Hugging Face login or model upload is required.
+
+## Existing synthesis and validation engines
+
+The earlier 0.6 bilingual synthesis-validation workflow remains available:
+
+- Main local synthesis validation: OpenMOSS **MOSS-TTS-Local-Transformer v1.5**, using its Q8 GGUF runtime on CPU and a local loopback server.
+- Legacy comparison engine: MOSS-TTS-Nano ONNX CPU runtime.
+- Offline speech recognition: faster-whisper 1.2.1 / CTranslate2 CPU INT8 with multilingual large-v3-turbo.
+- The separate MOSS Q8 inference engine and Nano runtime are not part of the retired MOSS training cleanup.
+
+The OpenMOSS HTTP server binds exclusively to 127.0.0.1. Whisper runs offline after its public model files are prepared. The MMS-VITS base benchmark is also offline after its checkpoint downloads. No recordings are sent to a remote service.
+
+## Retired MOSS training cleanup
+
+The guarded cleanup removes only these dedicated local paths:
+
+- %LOCALAPPDATA%\ContextVoiceReader\ModelRuntime\MOSS-VoiceTraining
+- %LOCALAPPDATA%\ContextVoiceReader\VoiceData\Training
+
+It preserves source WAV recordings under VoiceData\imports, language manifests, generated speech and reports, Whisper-ASR, MOSS-TTS-Nano, the Q8 OpenMOSS inference runtime and the separate MMS-VITS runtime. Symlinks and junctions inside the dedicated cleanup roots are removed as link objects, not traversed. A read-only preview and explicit confirmation are required.
 
 ## Requirements
 
-- Windows 10/11 x64
-- .NET 8 SDK for development (not required for the self-contained published app)
-- Approximately 12 GB free disk space for v1.5 inference and Whisper. The retired MOSS training assets are not required for normal Reader operation.
-- 24 GB RAM is the expected target for the Q8 model on CPU; runtime speed must be measured on the actual PC
-
-The model is loaded once per complete synthesis batch, not once per prompt. CPU performance and the final speech quality still require validation on the target machine; upstream benchmark numbers are not a guarantee of performance on every CPU.
+- Windows 10/11 x64.
+- .NET 8 SDK for development (not required for the self-contained published app).
+- The Q8 MOSS inference workflow expects approximately 24 GB RAM and about 12 GB free disk space for its model and Whisper assets.
+- The MMS-VITS setup additionally installs a private Python/PyTorch CPU environment and downloads approximately 290 MB of public generator weights, plus runtime packages.
+- CPU timings must be measured on the actual PC; published or upstream timings are not performance guarantees.
 
 ## Build and run
 
@@ -64,35 +82,30 @@ Open the solution in Visual Studio 2022 with the .NET desktop development worklo
     dotnet build src/ContextVoiceReader.sln -c Release
     dotnet run --project src/ContextVoiceReader/ContextVoiceReader.csproj
 
-A Windows GitHub Actions build runs on pushes and pull requests. Successful runs also publish a self-contained win-x64 app artifact; open the repository's Actions tab, select the latest successful Windows build, and download the ContextVoiceReader-win-x64 artifact.
+A Windows GitHub Actions build runs on pushes and pull requests. Successful runs also publish a self-contained win-x64 app artifact. Open the repository's Actions tab, select the latest successful Windows build, and download the ContextVoiceReader-win-x64 artifact.
 
-## First-time setup and operation
+## MMS-VITS evaluation workflow
 
-1. Open **Local model**.
-2. Click **Prepare v1.5 TTS + offline Whisper**. The app downloads public runtime/model files and verifies their checksums. Existing prepared Whisper files are reused.
-3. After both local engines show as ready, click **Run complete voice validation — all 47 prompts**.
-4. When the run completes, open the HTML report. It links to each original/generated WAV and includes the CSV and JSON exports.
+1. Open **Voice model** and prepare the local CPU runtime and public English/Hungarian checkpoints.
+2. Run the English + Hungarian CPU baseline benchmark. It creates four WAV samples and a benchmark-report.json file with model load time, generation time, sample rate, generated duration and real-time factor (RTF).
+3. Listen to the generic base-model samples. RTF below 1.0 means generation was faster than real time; it does not measure voice similarity.
+4. Run the local dataset readiness analysis to inspect the 22 English / 25 Hungarian source recordings (or the current manifest counts). It records total duration, sample rates, approval counts and malformed/missing/duplicate entries.
 
-The setup process does not read user recordings. The complete-validation action reads each matching source recording locally to synthesize its paired prompt. The source recording is not modified, moved or copied to the public repository. All generated WAVs and reports remain under the user's local %LOCALAPPDATA% folder.
+The model benchmark never uses the user's recordings. The dataset audit only reads them. No training occurs in this milestone.
 
-## Interpreting the report
+## Previous bilingual synthesis validation
 
-- **WER (word error rate)** and **CER (character error rate)** compare Whisper's transcript with the expected prompt. A result above 100% is possible because insertions are counted as well as substitutions and deletions.
-- Original recognition is the baseline. If Whisper also misrecognizes the original, some error may be recognizer/accent-related rather than created by synthesis.
-- Speech-active time and pauses are estimated using short-window signal energy. The WPM value is therefore approximate, not a forced-alignment result.
-- Total duration alone cannot distinguish slow articulation from long pauses.
-- Language detection switching from Hungarian to another language is a strong warning, but Whisper detection and transcription can also fail.
-- Voice similarity, naturalness, emotion and phoneme-level pronunciation are not automatically certified. The report deliberately retains local A/B audio links for human listening.
+The Local model tab retains the complete-validation workflow. It:
 
-## Previous local QA tools
+1. Validates that the dataset manifest contains the expected English and Hungarian source WAVs.
+2. Synthesizes each prompt using its exact matching source recording as the local voice reference.
+3. Runs technical WAV checks on the generated files.
+4. Transcribes both original and generated WAVs with offline Whisper large-v3-turbo.
+5. Compares language detection, WER and CER against the expected prompt and original baseline.
+6. Estimates active-speech time, pause time, longest pause and approximate words per minute.
+7. Writes a local HTML report, CSV table and JSON report, including transcript text, warnings and direct A/B audio links.
 
-The application retains the 0.5 tools for separate inspection:
-- Basic generated-WAV integrity, peak/RMS, clipping, near-silence and DC-offset checks.
-- Manual original/generated A/B playback.
-- Offline Whisper comparison of currently scanned matched batch files.
-- Legacy MOSS-TTS-Nano ONNX CPU generation.
-
-The new complete-validation workflow uses the v1.5 runtime and creates a separate output folder. It does not delete the previous Nano batches, reports, Python environments or model files.
+WER/CER are automated screening measures, not a voice-quality certificate. Human A/B listening remains necessary for naturalness, emotion and speaker similarity.
 
 ## Phone recording and dataset
 
@@ -106,7 +119,7 @@ Voice recordings are biometric personal data. The application stores recordings 
 
 Keep the dataset on an encrypted local drive, use encrypted backups, keep the private ContextVoiceDataset repository for non-sensitive schemas and metadata templates, and never put encryption keys in GitHub. See docs/PRIVACY.md.
 
-Reports contain transcript text and local file paths, so keep the report folder private. The complete-validation engine's local server is bound to the loopback interface and is shut down after the batch. No public-network server is started.
+Reports contain transcript text and local file paths, so keep the report folder private. All model runtimes are stored separately from source recordings.
 
 ## Architecture and limitations
 
