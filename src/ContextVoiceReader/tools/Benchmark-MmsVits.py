@@ -179,6 +179,7 @@ def main() -> int:
     import psutil
     import soundfile
     import torch
+    from transformers import set_seed
 
     torch.set_num_threads(args.cpu_threads)
     set_seed(555)
