@@ -183,8 +183,13 @@ public sealed class CompleteVoiceValidationService
                 issues.Add("No Whisper result is available.");
             else
             {
+                if (!string.IsNullOrWhiteSpace(asrItem.ReferenceError))
+                    issues.Add("Original transcription error: " + asrItem.ReferenceError);
                 if (!string.IsNullOrWhiteSpace(asrItem.GeneratedError))
                     issues.Add("Generated transcription error: " + asrItem.GeneratedError);
+                if (!string.IsNullOrWhiteSpace(asrItem.ReferenceDetectedLanguage) &&
+                    !LanguageMatches(asrItem.Language, asrItem.ReferenceDetectedLanguage))
+                    issues.Add($"Whisper detected {asrItem.ReferenceDetectedLanguage} for the original reference, expected {asrItem.Language}.");
                 if (!string.IsNullOrWhiteSpace(asrItem.GeneratedDetectedLanguage) &&
                     !LanguageMatches(asrItem.Language, asrItem.GeneratedDetectedLanguage))
                     issues.Add($"Whisper detected {asrItem.GeneratedDetectedLanguage}, expected {asrItem.Language}.");
@@ -430,7 +435,7 @@ naturalness or speaker identity. Listen to the original/generated A/B pairs befo
 </div>
 <h2>Prompt results</h2><div class="wrap"><table><thead><tr>
 <th>Result</th><th>Language / prompt</th><th>Audio QA</th><th>Duration A → B</th>
-<th>Estimated WPM A → B</th><th>Speed ratio</th><th>WER A → B</th><th>Language detected</th><th>Issues</th>
+<th>Estimated WPM A → B</th><th>Speed ratio</th><th>WER A → B</th><th>CER A → B</th><th>Language detected</th><th>Issues</th>
 </tr></thead><tbody>
 """);
         foreach (var item in items.OrderBy(item => item.Language).ThenBy(item => item.PromptId))
@@ -443,6 +448,8 @@ naturalness or speaker identity. Listen to the original/generated A/B pairs befo
                 .Append(item.SpeechRateRatio > 0 ? N(item.SpeechRateRatio) + "×" : "—").Append("</td><td>")
                 .Append(item.ReferenceWerPercent.HasValue ? N(item.ReferenceWerPercent.Value) + "%" : "—")
                 .Append(" → ").Append(item.GeneratedWerPercent.HasValue ? N(item.GeneratedWerPercent.Value) + "%" : "—")
+                .Append("</td><td>").Append(item.ReferenceCerPercent.HasValue ? N(item.ReferenceCerPercent.Value) + "%" : "—")
+                .Append(" → ").Append(item.GeneratedCerPercent.HasValue ? N(item.GeneratedCerPercent.Value) + "%" : "—")
                 .Append("</td><td>").Append(H(item.ReferenceDetectedLanguage)).Append(" → ")
                 .Append(H(item.GeneratedDetectedLanguage)).Append("</td><td>").Append(H(item.Issues)).Append("</td></tr>");
         }
