@@ -4,7 +4,7 @@ A Windows-first, context-aware reading and narration application designed to spe
 
 **License:** GPL-2.0-or-later.
 
-## Current milestone: Voice Studio and first local model adapter
+## Current milestone: Local bilingual synthesis validation
 
 The application provides a Windows WPF desktop shell, guided English/Hungarian prompts, local recording and phone WAV import, a local dataset manifest, sequential batch synthesis, generated-audio quality screening, local A/B audio comparison, offline bilingual transcript comparison and an initial MOSS-TTS-Nano ONNX CPU adapter.
 
@@ -45,7 +45,7 @@ Open the Local model tab and choose Prepare local model. It installs a private P
 
 ### Generated-audio quality screening
 
-The Local model tab can scan WAV files under the local `VoiceData/Generated` folder, including batch subfolders. It checks WAV readability, duration, sample format, peak/RMS levels, clipping-like peaks, near-silent samples and DC offset, then saves a CSV report locally under `Generated/QualityReports`. It also displays the expected prompt text for batch files. This is a technical signal check only: it does not automatically transcribe speech, verify that every word was spoken correctly, or score similarity to the user's voice. Those checks require listening review or a later local speech-recognition stage.
+The Local model tab can scan WAV files under the local `VoiceData/Generated` folder, including batch subfolders. It checks WAV readability, duration, sample format, peak/RMS levels, clipping-like peaks, near-silent samples and DC offset, then saves a CSV report locally under `Generated/QualityReports`. It also displays the expected prompt text for batch files. This is a technical signal check only; it does not establish intelligibility, pronunciation correctness or voice similarity. Use the offline speech-recognition comparison below to assess word recognition, and listen for naturalness and voice similarity.
 
 ### Local A/B audio comparison
 
