@@ -50,6 +50,24 @@ jobs:
           python -m py_compile src/ContextVoiceReader/tools/Train-MossV15-LoRA.py
           python -m py_compile src/ContextVoiceReader/tools/Prepare-MmsVitsModels.py
           python -m py_compile src/ContextVoiceReader/tools/Benchmark-MmsVits.py
+      - name: Verify MMS-VITS benchmark imports
+        shell: pwsh
+        run: |
+          @'
+          import ast
+          from pathlib import Path
+
+          path = Path("src/ContextVoiceReader/tools/Benchmark-MmsVits.py")
+          tree = ast.parse(path.read_text(encoding="utf-8"))
+          imported = {
+              alias.name
+              for node in ast.walk(tree)
+              if isinstance(node, ast.ImportFrom) and node.module == "transformers"
+              for alias in node.names
+          }
+          if "set_seed" not in imported:
+              raise SystemExit("Benchmark calls Transformers set_seed but does not import it.")
+          '@ | python -
       - name: Set up .NET
         uses: actions/setup-dotnet@v4
         with:
