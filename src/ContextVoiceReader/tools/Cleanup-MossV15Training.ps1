@@ -17,24 +17,14 @@ $TrainingRoot = Join-Path $ContextRoot "VoiceData\Training"
 # The shared VoiceData root and all original WAV imports are outside this list.
 $Targets = @(
     [pscustomobject]@{
-        Name = "Private MOSS training runtime (Python, uv, model weights, Hugging Face cache)"
+        Name = "Private MOSS training runtime (Python, uv, model weights, Hugging Face and package caches)"
         Path = $RuntimeRoot
         Kind = "Directory"
     },
     [pscustomobject]@{
-        Name = "MOSS encoded audio-code dataset"
-        Path = (Join-Path $TrainingRoot "Datasets\Dataset-Current")
+        Name = "Entire retired voice-training workspace (audio codes, manifests, partial data, LoRA runs and checkpoints)"
+        Path = $TrainingRoot
         Kind = "Directory"
-    },
-    [pscustomobject]@{
-        Name = "MOSS LoRA training checkpoints and run files"
-        Path = (Join-Path $TrainingRoot "Runs\PersonalVoice-LoRA")
-        Kind = "Directory"
-    },
-    [pscustomobject]@{
-        Name = "Active MOSS dataset marker"
-        Path = (Join-Path $TrainingRoot "active-dataset.json")
-        Kind = "File"
     }
 )
 
@@ -70,66 +60,106 @@ function Assert-NoReparsePathComponents([string]$Path) {
 function Get-TargetSize([string]$Path, [string]$Kind) {
     Assert-NoReparsePathComponents -Path $Path
     if (-not (Test-Path -LiteralPath $Path)) {
-        return [pscustomobject]@{ Bytes = [int64]0; Files = 0 }
+        return [pscustomobject]@{ Bytes = [int64]0; Files = 0; ReparsePoints = 0 }
     }
 
-    $item = Get-Item -LiteralPath $Path -Force
+    $item = Get-Item -LiteralPath $Path -Force -ErrorAction Stop
     if (($item.Attributes -band [System.IO.FileAttributes]::ReparsePoint) -ne 0) {
-        throw "Refusing to remove a reparse point or junction: $Path"
+        throw "Refusing to use a cleanup root that is itself a reparse point: $Path"
     }
 
     if ($Kind -eq "File") {
-        return [pscustomobject]@{ Bytes = [int64]$item.Length; Files = 1 }
+        return [pscustomobject]@{ Bytes = [int64]$item.Length; Files = 1; ReparsePoints = 0 }
     }
 
-    # Walk one directory at a time and inspect each item before descending.
-    # This never follows a junction or symlink outside the allow-listed tree.
+    # Walk directories one level at a time. Reparse points are counted as
+    # links and treated as leaves; their targets are never traversed.
     $pending = New-Object System.Collections.Stack
-    $files = New-Object 'System.Collections.Generic.List[object]'
+    $files = 0
+    $reparsePoints = 0
+    $bytes = [int64]0
     $pending.Push($Path)
+
     while ($pending.Count -gt 0) {
         $currentDirectory = [string]$pending.Pop()
-        foreach ($entry in @(Get-ChildItem -LiteralPath $currentDirectory -Force -ErrorAction Stop)) {
+        foreach ($entryPath in [System.IO.Directory]::EnumerateFileSystemEntries($currentDirectory)) {
+            $entry = Get-Item -LiteralPath $entryPath -Force -ErrorAction Stop
             if (($entry.Attributes -band [System.IO.FileAttributes]::ReparsePoint) -ne 0) {
-                throw "Refusing to clean a target containing a reparse point or junction: $($entry.FullName)"
+                $reparsePoints++
+                continue
             }
-            if ($entry.PSIsContainer) {
+
+            if (($entry.Attributes -band [System.IO.FileAttributes]::Directory) -ne 0) {
                 $pending.Push($entry.FullName)
             }
             else {
-                $files.Add($entry)
+                $files++
+                $bytes += [int64]$entry.Length
             }
         }
     }
 
-    $bytes = [int64]0
-    foreach ($file in $files) {
-        $bytes += [int64]$file.Length
+    return [pscustomobject]@{
+        Bytes = $bytes
+        Files = $files
+        ReparsePoints = $reparsePoints
     }
-    return [pscustomobject]@{ Bytes = $bytes; Files = $files.Count }
+}
+
+function Remove-TreeNoFollow([string]$Path) {
+    $item = Get-Item -LiteralPath $Path -Force -ErrorAction Stop
+    $attributes = $item.Attributes
+
+    # Delete a symlink/junction itself, never its target. Directory.Delete
+    # with recursive=false removes the link object without traversing it.
+    if (($attributes -band [System.IO.FileAttributes]::ReparsePoint) -ne 0) {
+        if (($attributes -band [System.IO.FileAttributes]::Directory) -ne 0) {
+            [System.IO.Directory]::Delete($Path, $false)
+        }
+        else {
+            [System.IO.File]::Delete($Path)
+        }
+        return
+    }
+
+    if (($attributes -band [System.IO.FileAttributes]::Directory) -ne 0) {
+        foreach ($entryPath in [System.IO.Directory]::EnumerateFileSystemEntries($Path)) {
+            Remove-TreeNoFollow -Path $entryPath
+        }
+        [System.IO.Directory]::Delete($Path, $false)
+    }
+    else {
+        [System.IO.File]::Delete($Path)
+    }
 }
 
 $report = @()
 $totalBytes = [int64]0
 $totalFiles = 0
+$totalReparsePoints = 0
 
 foreach ($target in $Targets) {
     $size = Get-TargetSize -Path $target.Path -Kind $target.Kind
     if ((Test-Path -LiteralPath $target.Path)) {
         $totalBytes += $size.Bytes
         $totalFiles += $size.Files
+        $totalReparsePoints += $size.ReparsePoints
         $report += [pscustomobject]@{
             Name = $target.Name
             Path = $target.Path
             Bytes = $size.Bytes
             Files = $size.Files
+            ReparsePoints = $size.ReparsePoints
             Status = "Found"
         }
     }
 }
 
 Write-Output ("[MOSS cleanup] Targets found: " + $report.Count)
-Write-Output ("[MOSS cleanup] Estimated reclaimable space: {0:N2} GiB ({1:N2} GB), {2} files." -f ($totalBytes / 1GB), ($totalBytes / 1e9), $totalFiles)
+Write-Output ("[MOSS cleanup] Estimated reclaimable space: {0:N2} GiB ({1:N2} GB), {2} files, {3} reparse links." -f ($totalBytes / 1GB), ($totalBytes / 1e9), $totalFiles, $totalReparsePoints)
+if ($totalReparsePoints -gt 0) {
+    Write-Output "[MOSS cleanup] Reparse links/junctions will be removed as link objects only. Their targets are not followed."
+}
 
 if (-not $Apply) {
     Write-Output "[MOSS cleanup] Preview only. No files were deleted. Pass -Apply to remove the listed MOSS-only files."
@@ -140,34 +170,35 @@ if (-not $Apply) {
 foreach ($target in $Targets) {
     if (-not (Test-Path -LiteralPath $target.Path)) { continue }
 
+    # Re-check all path components immediately before deletion. Descendant
+    # links are removed as objects by Remove-TreeNoFollow, never traversed.
+    Assert-NoReparsePathComponents -Path $target.Path
     Write-Output ("[MOSS cleanup] Removing: " + $target.Name)
-    if ($target.Kind -eq "Directory") {
-        Remove-Item -LiteralPath $target.Path -Recurse -Force
-    }
-    else {
-        Remove-Item -LiteralPath $target.Path -Force
-    }
+    Remove-TreeNoFollow -Path $target.Path
+
     if (Test-Path -LiteralPath $target.Path) {
         throw "The cleanup could not remove the target completely: $($target.Path)"
     }
 }
 
-# Remove only now-empty MOSS-training parent directories. Never remove the
-# shared VoiceData folder or anything else under it.
+# Remove only the ModelRuntime parent if it is now empty; do not touch
+# sibling inference/Whisper/Nano runtime folders.
 $OptionalParents = @(
-    (Join-Path $TrainingRoot "Datasets"),
-    (Join-Path $TrainingRoot "Runs"),
-    $TrainingRoot
+    (Join-Path $ContextRoot "ModelRuntime")
 )
 foreach ($parent in $OptionalParents) {
     if (Test-Path -LiteralPath $parent) {
-        $children = @(Get-ChildItem -LiteralPath $parent -Force -ErrorAction Stop)
-        if ($children.Count -eq 0) {
-            Remove-Item -LiteralPath $parent -Force
+        $parentItem = Get-Item -LiteralPath $parent -Force -ErrorAction Stop
+        if (($parentItem.Attributes -band [System.IO.FileAttributes]::ReparsePoint) -eq 0) {
+            $children = @(Get-ChildItem -LiteralPath $parent -Force -ErrorAction Stop)
+            if ($children.Count -eq 0) {
+                Remove-Item -LiteralPath $parent -Force
+            }
         }
     }
 }
 
+
 Write-Output ("[MOSS cleanup] Completed. Reclaimed approximately {0:N2} GiB ({1:N2} GB)." -f ($totalBytes / 1GB), ($totalBytes / 1e9))
-Write-Output "[MOSS cleanup] Preserved: original WAV imports, voice recordings, generated speech, Whisper-ASR, MOSS-TTS-Nano and the separate Q8 OpenMOSS inference runtime."
+Write-Output "[MOSS cleanup] Preserved: original WAV imports and manifests, generated speech and reports, Whisper-ASR, MOSS-TTS-Nano, and the separate Q8 OpenMOSS inference runtime."
 $report | ConvertTo-Json -Depth 4
