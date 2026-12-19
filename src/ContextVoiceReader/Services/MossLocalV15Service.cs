@@ -106,7 +106,7 @@ public sealed class MossLocalV15Service
         }
 
         var port = ReserveLoopbackPort();
-        using var server = StartServer(port, reportLine);
+        var server = StartServer(port, reportLine, out var serverOutputTask, out var serverErrorTask);
         using var http = new HttpClient
         {
             BaseAddress = new Uri($"http://127.0.0.1:{port}/"),
@@ -180,10 +180,19 @@ public sealed class MossLocalV15Service
         finally
         {
             StopServer(server, reportLine);
+            try
+            {
+                await Task.WhenAll(serverOutputTask, serverErrorTask);
+            }
+            catch (Exception ex)
+            {
+                reportLine?.Invoke("OpenMOSS server log stream ended with: " + ex.Message);
+            }
+            server.Dispose();
         }
     }
 
-    private Process StartServer(int port, Action<string>? reportLine)
+    private Process StartServer(int port, Action<string>? reportLine, out Task outputPump, out Task errorPump)
     {
         var startInfo = CreateProcessStartInfo(ServerExecutable);
         startInfo.WorkingDirectory = EngineDirectory;
@@ -204,8 +213,8 @@ public sealed class MossLocalV15Service
         if (!process.Start())
             throw new InvalidOperationException("Could not start the local OpenMOSS server.");
 
-        _ = PumpLinesAsync(process.StandardOutput, reportLine, null);
-        _ = PumpLinesAsync(process.StandardError, reportLine, null);
+        outputPump = PumpLinesAsync(process.StandardOutput, reportLine, null);
+        errorPump = PumpLinesAsync(process.StandardError, reportLine, null);
         return process;
     }
 
@@ -264,7 +273,7 @@ public sealed class MossLocalV15Service
         }
         finally
         {
-            process.Dispose();
+            // The caller awaits the redirected output pumps before disposing the process.
         }
     }
 
