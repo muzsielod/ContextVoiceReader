@@ -1506,15 +1506,10 @@ def main():
 
         model.save_pretrained(training_args.output_dir)
 
-        if training_args.push_to_hub:
-            VitsModel.from_pretrained(training_args.output_dir).push_to_hub(training_args.hub_model_id)
 
     accelerator.end_training()
 
     # 13. Push FE and tokenizer
-    if training_args.push_to_hub:
-        feature_extractor.push_to_hub(training_args.hub_model_id)
-        tokenizer.push_to_hub(training_args.hub_model_id)
 
     logger.info("***** Training / Inference Done *****")
 
