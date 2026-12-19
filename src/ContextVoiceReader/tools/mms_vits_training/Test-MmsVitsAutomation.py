@@ -73,7 +73,7 @@ data_source = read("Prepare-MmsVitsTrainingData.py")
 parse("Prepare-MmsVitsTrainingData.py")
 if "TARGET_SAMPLE_RATE = 16000" not in data_source or "resample_poly" not in data_source:
     raise AssertionError("Derived training data must be resampled to 16 kHz.")
-if "original recordings" not in data_source:
+if "original recordings" not in data_source.lower():
     raise AssertionError("The data preparation report must state that originals remain unchanged.")
 
 parse("Prepare-MmsVitsTrainingCheckpoints.py")
