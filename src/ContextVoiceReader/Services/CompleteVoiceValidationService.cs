@@ -1,4 +1,5 @@
 using System.Globalization;
+using System.IO;
 using System.Net;
 using System.Text;
 using System.Text.Json;
@@ -165,10 +166,10 @@ public sealed class CompleteVoiceValidationService
             var genWer = ParsePercent(asrItem?.GeneratedWerText);
             var refCer = ParsePercent(asrItem?.ReferenceCerText);
             var genCer = ParsePercent(asrItem?.GeneratedCerText);
-            var werDelta = refWer.HasValue && genWer.HasValue ? genWer.Value - refWer.Value : null;
-            var speechRateRatio = referenceTiming is { WordsPerMinute: > 0 } &&
+            double? werDelta = refWer.HasValue && genWer.HasValue ? genWer.Value - refWer.Value : null;
+            var speechRateRatio = referenceTiming is { EstimatedWordsPerMinute: > 0 } &&
                                   generatedTiming is { WordsPerMinute: > 0 }
-                ? generatedTiming.WordsPerMinute / referenceTiming.WordsPerMinute
+                ? generatedTiming.EstimatedWordsPerMinute / referenceTiming.EstimatedWordsPerMinute
                 : 0;
 
             var issues = new List<string>();
@@ -238,8 +239,8 @@ public sealed class CompleteVoiceValidationService
                 GeneratedPauseSeconds = generatedTiming?.PauseSeconds ?? 0,
                 ReferenceLongestPauseSeconds = referenceTiming?.LongestPauseSeconds ?? 0,
                 GeneratedLongestPauseSeconds = generatedTiming?.LongestPauseSeconds ?? 0,
-                ReferenceWordsPerMinute = referenceTiming?.WordsPerMinute ?? 0,
-                GeneratedWordsPerMinute = generatedTiming?.WordsPerMinute ?? 0,
+                ReferenceWordsPerMinute = referenceTiming?.EstimatedWordsPerMinute ?? 0,
+                GeneratedWordsPerMinute = generatedTiming?.EstimatedWordsPerMinute ?? 0,
                 SpeechRateRatio = speechRateRatio,
                 ReferenceWerPercent = refWer,
                 GeneratedWerPercent = genWer,
