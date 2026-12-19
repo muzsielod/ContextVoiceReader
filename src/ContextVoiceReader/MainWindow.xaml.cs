@@ -686,6 +686,7 @@ public partial class MainWindow : Window
     protected override async void OnClosed(EventArgs e)
     {
         if (_voiceTraining.CanRequestStop) _voiceTraining.RequestStop();
+        _mmsVitsPersonalVoice.RequestStop();
         StopAudioComparisonPlayback(updateStatus: false);
         if (_recorder.IsRecording) await _recorder.StopAsync();
         _recorder.Dispose();
