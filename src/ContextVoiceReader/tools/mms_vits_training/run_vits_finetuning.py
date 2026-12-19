@@ -1169,6 +1169,8 @@ def main():
                     + loss_fmaps * training_args.weight_fmaps
                     + loss_gen * training_args.weight_gen
                 )
+                if not torch.isfinite(loss_disc).all() or not torch.isfinite(total_generator_loss).all():
+                    raise FloatingPointError("Non-finite MMS-VITS training loss; stopping before saving an invalid model.")
 
                 # backpropagate
                 accelerator.backward(total_generator_loss)
@@ -1272,6 +1274,13 @@ def main():
                 "step_loss_fake_disc": loss_fake_disc.detach().item(),
             }
             progress_bar.set_postfix(**logs)
+            logger.info(
+                "LOCAL_TRAIN_STEP %d total=%.6f gen=%.6f disc=%.6f",
+                global_step,
+                logs["step_loss"],
+                logs["step_loss_gen"],
+                logs["step_loss_disc"],
+            )
 
             time_budget = data_args.max_wall_time_seconds
             if time_budget > 0 and time.monotonic() - training_started_at >= time_budget:
