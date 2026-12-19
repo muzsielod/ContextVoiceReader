@@ -12,9 +12,9 @@ $ContextRoot = [System.IO.Path]::GetFullPath(
 $RuntimeRoot = Join-Path $ContextRoot "ModelRuntime\MOSS-VoiceTraining"
 $TrainingRoot = Join-Path $ContextRoot "VoiceData\Training"
 
-# Deliberately narrow allow-list. These are only the failed MOSS training
-# runtime, its encoded audio-code dataset, its LoRA run directory and marker.
-# The shared VoiceData root and all original WAV imports are outside this list.
+# Deliberately narrow allow-list: the dedicated MOSS training runtime and the
+# entire VoiceData\Training workspace. Original WAV imports, generated speech,
+# reports, Whisper, Nano and the separate Q8 inference runtime are outside it.
 $Targets = @(
     [pscustomobject]@{
         Name = "Private MOSS training runtime (Python, uv, model weights, Hugging Face and package caches)"
@@ -77,6 +77,7 @@ function Get-TargetSize([string]$Path, [string]$Kind) {
     $pending = New-Object System.Collections.Stack
     $files = 0
     $reparsePoints = 0
+    $reparsePaths = New-Object 'System.Collections.Generic.List[string]'
     $bytes = [int64]0
     $pending.Push($Path)
 
@@ -86,6 +87,7 @@ function Get-TargetSize([string]$Path, [string]$Kind) {
             $entry = Get-Item -LiteralPath $entryPath -Force -ErrorAction Stop
             if (($entry.Attributes -band [System.IO.FileAttributes]::ReparsePoint) -ne 0) {
                 $reparsePoints++
+                $reparsePaths.Add($entry.FullName)
                 continue
             }
 
@@ -103,6 +105,7 @@ function Get-TargetSize([string]$Path, [string]$Kind) {
         Bytes = $bytes
         Files = $files
         ReparsePoints = $reparsePoints
+        ReparsePaths = ($reparsePaths -join [Environment]::NewLine)
     }
 }
 
@@ -120,6 +123,11 @@ function Remove-TreeNoFollow([string]$Path) {
             [System.IO.File]::Delete($Path)
         }
         return
+    }
+
+    if (($attributes -band [System.IO.FileAttributes]::ReadOnly) -ne 0) {
+        $item.Attributes = ($attributes -band (-bnot [System.IO.FileAttributes]::ReadOnly))
+        $attributes = $item.Attributes
     }
 
     if (($attributes -band [System.IO.FileAttributes]::Directory) -ne 0) {
@@ -150,6 +158,7 @@ foreach ($target in $Targets) {
             Bytes = $size.Bytes
             Files = $size.Files
             ReparsePoints = $size.ReparsePoints
+            ReparsePaths = $size.ReparsePaths
             Status = "Found"
         }
     }
