@@ -128,13 +128,13 @@ def main() -> int:
                     existing_manifest_path.read_text(encoding="utf-8")
                 )
                 existing = existing_manifest.get("models", {}).get(code, {})
-                if (
-                    existing.get("revision") == revision
-                    and (target / "model.safetensors").is_file()
-                    and (target / "config.json").is_file()
-                ):
-                    valid_existing = True
-            except (OSError, ValueError, TypeError):
+                if existing.get("revision") == revision:
+                    verified_existing = validate_model_directory(target, repository)
+                    valid_existing = (
+                        verified_existing["weightSha256"] == existing.get("weightSha256")
+                        and verified_existing["configSha256"] == existing.get("configSha256")
+                    )
+            except (OSError, ValueError, TypeError, RuntimeError):
                 valid_existing = False
 
         if not valid_existing:
