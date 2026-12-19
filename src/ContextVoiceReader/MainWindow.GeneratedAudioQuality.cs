@@ -23,6 +23,7 @@ public partial class MainWindow
     {
         AnalyzeGeneratedAudioButton.IsEnabled = false;
         OpenSelectedGeneratedAudioButton.IsEnabled = false;
+        OpenSelectedReferenceAudioButton.IsEnabled = false;
         GeneratedAudioQualityStatusText.Text = "Scanning generated WAV files locally…";
         GeneratedAudioQualityGrid.ItemsSource = null;
         _generatedQualityItems.Clear();
@@ -69,6 +70,7 @@ public partial class MainWindow
             GeneratedAudioQualityGrid.ItemsSource = _generatedQualityItems;
             AnalyzeGeneratedAudioButton.IsEnabled = true;
             OpenSelectedGeneratedAudioButton.IsEnabled = true;
+            OpenSelectedReferenceAudioButton.IsEnabled = true;
         }
     }
 
@@ -83,6 +85,20 @@ public partial class MainWindow
         }
 
         Process.Start(new ProcessStartInfo(item.FullPath) { UseShellExecute = true });
+    }
+
+    private void OpenSelectedReferenceAudio_Click(object sender, RoutedEventArgs e)
+    {
+        if (GeneratedAudioQualityGrid.SelectedItem is not GeneratedAudioQualityItem item ||
+            string.IsNullOrWhiteSpace(item.ReferenceAudioPath) ||
+            !File.Exists(item.ReferenceAudioPath))
+        {
+            MessageBox.Show(this, "This row has no matching source recording in the local dataset index.",
+                "Reference WAV not found", MessageBoxButton.OK, MessageBoxImage.Information);
+            return;
+        }
+
+        Process.Start(new ProcessStartInfo(item.ReferenceAudioPath) { UseShellExecute = true });
     }
 
     private void OpenQualityReportFolder_Click(object sender, RoutedEventArgs e)
