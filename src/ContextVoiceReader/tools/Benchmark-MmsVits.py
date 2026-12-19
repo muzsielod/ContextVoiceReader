@@ -86,7 +86,7 @@ def run_language(
     soundfile: Any,
     psutil: Any,
 ) -> dict[str, Any]:
-    from transformers import AutoTokenizer, VitsModel
+    from transformers import VitsModel, VitsTokenizer
 
     details = MODELS[language]
     model_directory = models_root / str(details["directory"])
@@ -95,7 +95,7 @@ def run_language(
 
     log(f"Loading {details['repository']} on CPU...")
     load_started = time.perf_counter()
-    tokenizer = AutoTokenizer.from_pretrained(
+    tokenizer = VitsTokenizer.from_pretrained(
         str(model_directory), local_files_only=True, trust_remote_code=False
     )
     model = VitsModel.from_pretrained(
@@ -181,6 +181,7 @@ def main() -> int:
     import torch
 
     torch.set_num_threads(args.cpu_threads)
+    set_seed(555)
     try:
         torch.set_num_interop_threads(1)
     except RuntimeError:
