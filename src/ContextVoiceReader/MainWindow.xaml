@@ -376,14 +376,14 @@
             </TabItem>
             <TabItem Header="Project status">
                 <StackPanel Margin="24">
-                    <TextBlock Text="Milestone 0.1 — Voice Studio foundation" FontSize="22" FontWeight="SemiBold"/>
+                    <TextBlock Text="Milestone 0.5 — Offline bilingual speech validation" FontSize="22" FontWeight="SemiBold"/>
                     <TextBlock Margin="0,10,0,0" Text="Implemented: local WAV recording, guided pilot prompts, local dataset manifest, basic audio screening, privacy safeguards and modular project structure."/>
                     <TextBlock Margin="0,10,0,0" Text="Implemented: local bilingual Whisper transcription comparison (original and generated WAVs), signal quality screening and A/B playback. Still planned: forced alignment, phoneme-level pronunciation scoring, speaker-similarity analysis, contextual narration planner, reader integration, EPUB/PDF parsing and audio export."/>
                 </StackPanel>
             </TabItem>
         </TabControl>
         <Border DockPanel.Dock="Bottom" Background="#EEF2F6" Padding="10,6">
-            <TextBlock Text="Milestone 0.1 • Local-first • No automatic uploads" Foreground="#526273"/>
+            <TextBlock Text="Milestone 0.5 • Local-first • No automatic uploads" Foreground="#526273"/>
         </Border>
     </DockPanel>
 </Window>
