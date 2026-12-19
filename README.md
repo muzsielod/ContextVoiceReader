@@ -6,7 +6,7 @@ A Windows-first, context-aware reading and narration application designed to spe
 
 ## Current milestone: Voice Studio and first local model adapter
 
-The application provides a Windows WPF desktop shell, guided English/Hungarian prompts, local recording and phone WAV import, a local dataset manifest, sequential batch synthesis, generated-audio quality screening and an initial MOSS-TTS-Nano ONNX CPU adapter.
+The application provides a Windows WPF desktop shell, guided English/Hungarian prompts, local recording and phone WAV import, a local dataset manifest, sequential batch synthesis, generated-audio quality screening, local A/B audio comparison and an initial MOSS-TTS-Nano ONNX CPU adapter.
 
 The pilot is deliberately limited to approximately five minutes per language. Do not record the full dataset until the pilot has been reviewed.
 
@@ -46,6 +46,14 @@ Open the Local model tab and choose Prepare local model. It installs a private P
 ### Generated-audio quality screening
 
 The Local model tab can scan WAV files under the local `VoiceData/Generated` folder, including batch subfolders. It checks WAV readability, duration, sample format, peak/RMS levels, clipping-like peaks, near-silent samples and DC offset, then saves a CSV report locally under `Generated/QualityReports`. It also displays the expected prompt text for batch files. This is a technical signal check only: it does not automatically transcribe speech, verify that every word was spoken correctly, or score similarity to the user's voice. Those checks require listening review or a later local speech-recognition stage.
+
+### Local A/B audio comparison
+
+After the generated-audio scan, select a batch result to compare its matching original recording with the generated WAV. The in-app player can play the original (A), generated output (B), or A followed automatically by B. Both are played at normal speed; the comparison does not time-stretch, normalize, rewrite, or copy either file.
+
+The scan also records the original and generated total durations and their ratio in the local CSV report. This is a useful first indicator when a generated take seems slower, but it is not a precise speaking-rate score: longer pauses and different timing can also increase total duration. Listen to the matched pair before drawing conclusions.
+
+All matching, analysis and playback happen locally. No voice audio is uploaded.
 
 ## Architecture
 

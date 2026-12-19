@@ -1,7 +1,7 @@
 <Window x:Class="ContextVoiceReader.MainWindow"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-        Title="ContextVoiceReader — LOCAL MODEL BUILD 0.4.0" Height="760" Width="1120"
+        Title="ContextVoiceReader — LOCAL MODEL BUILD 0.4.1" Height="760" Width="1120"
         MinHeight="650" MinWidth="900" WindowStartupLocation="CenterScreen">
     <DockPanel>
         <Border DockPanel.Dock="Top" Background="#172536" Padding="20,14">
@@ -11,7 +11,7 @@
                     <ColumnDefinition Width="Auto"/>
                 </Grid.ColumnDefinitions>
                 <StackPanel Grid.Column="0" VerticalAlignment="Center">
-                    <TextBlock Text="ContextVoiceReader — BUILD 0.4.0" Foreground="White" FontSize="23" FontWeight="SemiBold"/>
+                    <TextBlock Text="ContextVoiceReader — BUILD 0.4.1" Foreground="White" FontSize="23" FontWeight="SemiBold"/>
                     <TextBlock Text="Your voice. Context-aware narration. English + Hungarian." Foreground="#C8D6E5" Margin="0,4,0,0"/>
                 </StackPanel>
                 <Button x:Name="RebuildManifestButton" Grid.Column="1"
@@ -232,6 +232,7 @@
                                   AutoGenerateColumns="False" CanUserAddRows="False"
                                   CanUserDeleteRows="False" IsReadOnly="True"
                                   SelectionMode="Single" HeadersVisibility="Column"
+                                  SelectionChanged="GeneratedAudioQualityGrid_SelectionChanged"
                                   Margin="0,0,0,10">
                             <DataGrid.Columns>
                                 <DataGridTextColumn Header="Result" Binding="{Binding Status}" Width="75"/>
@@ -246,6 +247,56 @@
                                 <DataGridTextColumn Header="Issues" Binding="{Binding Issues}" Width="220"/>
                             </DataGrid.Columns>
                         </DataGrid>
+
+                        <Separator Margin="0,18,0,12"/>
+                        <TextBlock Text="A/B comparison — original vs generated speech" FontSize="18" FontWeight="SemiBold"/>
+                        <TextBlock Margin="0,4,0,8" TextWrapping="Wrap"
+                                   Text="Select a batch result above to compare its original recording with the generated WAV. Play either file separately or play A then B automatically. The comparison uses normal 1× playback and never changes either file. A longer generated duration can indicate slower delivery, longer pauses, or both; this is a total-duration comparison, not a precise speaking-rate score."/>
+                        <Border Background="#F4F7FA" BorderBrush="#D7DEE7" BorderThickness="1" CornerRadius="6" Padding="12" Margin="0,0,0,10">
+                            <StackPanel>
+                                <TextBlock Text="Selected prompt" FontWeight="SemiBold"/>
+                                <TextBlock x:Name="AudioComparePromptText" Margin="0,4,0,10"
+                                           Text="Select a generated batch row above." TextWrapping="Wrap"/>
+                                <Grid Margin="0,0,0,10">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*"/>
+                                        <ColumnDefinition Width="*"/>
+                                        <ColumnDefinition Width="*"/>
+                                    </Grid.ColumnDefinitions>
+                                    <StackPanel Grid.Column="0" Margin="0,0,12,0">
+                                        <TextBlock Text="Original (A)" FontWeight="SemiBold"/>
+                                        <TextBlock x:Name="AudioCompareOriginalDurationText" Text="Duration: —" Margin="0,3,0,0"/>
+                                    </StackPanel>
+                                    <StackPanel Grid.Column="1" Margin="0,0,12,0">
+                                        <TextBlock Text="Generated (B)" FontWeight="SemiBold"/>
+                                        <TextBlock x:Name="AudioCompareGeneratedDurationText" Text="Duration: —" Margin="0,3,0,0"/>
+                                    </StackPanel>
+                                    <StackPanel Grid.Column="2">
+                                        <TextBlock Text="Total-duration difference" FontWeight="SemiBold"/>
+                                        <TextBlock x:Name="AudioCompareDurationRatioText" Text="—" Margin="0,3,0,0"/>
+                                    </StackPanel>
+                                </Grid>
+                                <WrapPanel>
+                                    <Button x:Name="PlayOriginalAudioButton" Content="Play original (A)"
+                                            Click="PlayOriginalAudio_Click" IsEnabled="False"/>
+                                    <Button x:Name="PlayGeneratedAudioCompareButton" Content="Play generated (B)"
+                                            Click="PlayGeneratedAudioCompare_Click" IsEnabled="False"/>
+                                    <Button x:Name="PlayAudioComparisonButton" Content="Play A → B"
+                                            Click="PlayAudioComparison_Click" IsEnabled="False"
+                                            FontWeight="SemiBold" Background="#DCEBFA"/>
+                                    <Button x:Name="StopAudioComparisonButton" Content="Stop"
+                                            Click="StopAudioComparison_Click" IsEnabled="False"/>
+                                </WrapPanel>
+                                <TextBlock x:Name="AudioCompareStatusText" Margin="4,8,4,0"
+                                           Foreground="#526273" Text="Run the scan, select a matched pair, then play A/B."/>
+                                <MediaElement x:Name="AudioComparePlayer" Width="1" Height="1" Opacity="0"
+                                              LoadedBehavior="Manual" UnloadedBehavior="Stop"
+                                              MediaOpened="AudioComparePlayer_MediaOpened"
+                                              MediaEnded="AudioComparePlayer_MediaEnded"
+                                              MediaFailed="AudioComparePlayer_MediaFailed"
+                                              IsHitTestVisible="False"/>
+                            </StackPanel>
+                        </Border>
 
                         <TextBlock Margin="0,14,0,0" Foreground="#526273" TextWrapping="Wrap"
                                    Text="This first test evaluates basic bilingual synthesis and voice similarity. We will not assume that contextual emotion control works until we test it locally."/>

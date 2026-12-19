@@ -11,6 +11,10 @@ public sealed class GeneratedAudioQualityItem
     public string PromptId { get; init; } = "—";
     public string ExpectedText { get; init; } = "";
     public string DurationText { get; init; } = "";
+    public double GeneratedDurationSeconds { get; init; }
+    public double ReferenceDurationSeconds { get; init; }
+    public string ReferenceDurationText { get; init; } = "";
+    public string TotalDurationRatioText { get; init; } = "";
     public string FormatText { get; init; } = "";
     public string PeakText { get; init; } = "";
     public string RmsText { get; init; } = "";

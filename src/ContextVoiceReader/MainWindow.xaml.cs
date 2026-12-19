@@ -673,6 +673,7 @@ public partial class MainWindow : Window
 
     protected override async void OnClosed(EventArgs e)
     {
+        StopAudioComparisonPlayback(updateStatus: false);
         if (_recorder.IsRecording) await _recorder.StopAsync();
         _recorder.Dispose();
         base.OnClosed(e);

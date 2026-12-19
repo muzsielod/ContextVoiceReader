@@ -68,9 +68,22 @@ public partial class MainWindow
         finally
         {
             GeneratedAudioQualityGrid.ItemsSource = _generatedQualityItems;
+
+            if (GeneratedAudioQualityGrid.SelectedItem is not GeneratedAudioQualityItem)
+            {
+                GeneratedAudioQualityGrid.SelectedItem = _generatedQualityItems.FirstOrDefault(item =>
+                    File.Exists(item.FullPath) && File.Exists(item.ReferenceAudioPath))
+                    ?? _generatedQualityItems.FirstOrDefault();
+            }
+
+            UpdateAudioComparisonSelection();
             AnalyzeGeneratedAudioButton.IsEnabled = true;
-            OpenSelectedGeneratedAudioButton.IsEnabled = true;
-            OpenSelectedReferenceAudioButton.IsEnabled = true;
+
+            var selected = GeneratedAudioQualityGrid.SelectedItem as GeneratedAudioQualityItem;
+            OpenSelectedGeneratedAudioButton.IsEnabled =
+                selected is not null && File.Exists(selected.FullPath);
+            OpenSelectedReferenceAudioButton.IsEnabled =
+                selected is not null && File.Exists(selected.ReferenceAudioPath);
         }
     }
 
