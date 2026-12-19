@@ -32,6 +32,9 @@ jobs:
               exit 1
             }
           }
+      - name: Test targeted MOSS cleanup behavior
+        shell: pwsh
+        run: pwsh -NoProfile -File src/ContextVoiceReader/tools/Test-Cleanup-MossV15Training.ps1
       - name: Set up Python for script validation
         uses: actions/setup-python@v5
         with:
