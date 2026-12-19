@@ -118,7 +118,7 @@ public partial class MainWindow
 
     private async void RunOfflineSpeechRecognition_Click(object sender, RoutedEventArgs e)
     {
-        if (_speechRecognitionPreparing || _speechRecognitionRunning || _batchRunning)
+        if (_speechRecognitionPreparing || _speechRecognitionRunning || _batchRunning || _completeValidationRunning)
             return;
 
         if (!_offlineSpeechRecognition.IsPrepared)
