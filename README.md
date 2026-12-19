@@ -52,7 +52,9 @@ The initial UI maximum is **3 total optimizer steps** as a feasibility smoke tes
 
 ### Hardware expectations and limitations
 
-The official full-model MOSS fine-tuning recipe updates all model parameters and is not suitable for this 24 GB CPU-only target. This experimental component uses LoRA so that gradients and optimizer state are created only for the adapters. However, the 4B BF16 model still needs to be loaded and every forward/backward pass still executes on the CPU. Training may be extremely slow, and the 24 GB machine may still fail the available-memory preflight depending on what else is running. Additional time cannot overcome an insufficient memory limit.
+The official full-model MOSS fine-tuning recipe updates all model parameters and is not suitable for this 24 GB CPU-only target. This experimental component uses LoRA so that gradients and optimizer state are created only for the adapters. However, the 4B BF16 model still needs to be loaded and every forward/backward pass still executes on the CPU.
+
+**Native BF16 acceleration is required for CPU training.** The trainer now checks for AVX-512 BF16 or AMX support before loading the model. A tiny BF16 forward/backward test only confirms that the operation is functionally supported; it does not establish practical throughput. AVX2-only CPUs use a very slow BF16 fallback and are blocked before model loading. In particular, AMD Ryzen 9 6900HX supports AVX2 but not AVX-512 BF16/AMX, so this CPU-only trainer is not practical on that processor. The current 24 GB machine also cannot safely switch to the official FP32 CPU path because the base checkpoint alone would require roughly twice the BF16 weight memory, before activations and other process overhead.
 
 The training code is an experimental custom adaptation of the official MOSS v1.5 SFT loss and dataset packing approach. It is not the official OpenMOSS full fine-tuning trainer. Training loss is not a voice-quality score, and the 47 recordings are a small pilot dataset. More clean, diverse recordings may be needed. Inspect and correct transcripts and review audio before longer training.
 
