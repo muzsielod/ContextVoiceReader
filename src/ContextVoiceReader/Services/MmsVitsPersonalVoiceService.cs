@@ -37,6 +37,9 @@ public sealed class MmsVitsPersonalVoiceService
         Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
 
     private bool _isRunning;
+    private CancellationTokenSource? _runCancellation;
+
+    public void RequestStop() => _runCancellation?.Cancel();
 
     public string TrainingRuntimeRoot => Path.Combine(
         _localAppData, "ContextVoiceReader", "ModelRuntime", "MMS-VITS-Training");
@@ -76,6 +79,10 @@ public sealed class MmsVitsPersonalVoiceService
             throw new InvalidOperationException("An automatic MMS-VITS voice run is already in progress.");
 
         _isRunning = true;
+        using var activeCancellation = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+        _runCancellation = activeCancellation;
+        cancellationToken = activeCancellation.Token;
+
         var runId = DateTime.UtcNow.ToString("yyyyMMdd-HHmmss-fff");
         var runDirectory = Path.Combine(OutputRoot, "Run-" + runId);
         LastRunDirectory = runDirectory;
@@ -397,6 +404,7 @@ public sealed class MmsVitsPersonalVoiceService
         }
         finally
         {
+            _runCancellation = null;
             _isRunning = false;
         }
     }
