@@ -18,6 +18,7 @@ public partial class MainWindow
         MmsVitsStatusText.Text = _mmsVits.IsPrepared
             ? "Ready for an offline CPU baseline test. This is the generic base voice, not your personal voice."
             : "Prepare the two public MMS-VITS checkpoints to begin. No training is started by setup.";
+        MmsVitsBenchmarkStatusText.Text = "No MMS-VITS CPU benchmark has been run yet.";
         MmsVitsOutputPathText.Text = _mmsVits.OutputRoot;
 
         MossLegacyCleanupStatusText.Text = _voiceTraining.HasCleanupTargets
@@ -134,6 +135,7 @@ public partial class MainWindow
         {
             var summary = await _mmsVits.RunBaselineBenchmarkAsync(AppendMmsVitsLog);
             MmsVitsStatusText.Text = summary;
+            MmsVitsBenchmarkStatusText.Text = summary;
             MmsVitsOutputPathText.Text = _mmsVits.LastResultsDirectory;
         }
         catch (Exception ex)
