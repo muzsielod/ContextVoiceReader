@@ -38,7 +38,37 @@ $Targets = @(
     }
 )
 
+function Assert-NoReparsePathComponents([string]$Path) {
+    $root = [System.IO.Path]::GetFullPath($ContextRoot).TrimEnd(
+        [System.IO.Path]::DirectorySeparatorChar,
+        [System.IO.Path]::AltDirectorySeparatorChar
+    )
+    $full = [System.IO.Path]::GetFullPath($Path)
+    $prefix = $root + [System.IO.Path]::DirectorySeparatorChar
+    if (-not $full.StartsWith($prefix, [System.StringComparison]::OrdinalIgnoreCase)) {
+        throw "Refusing a cleanup path outside the ContextVoiceReader local-data directory: $full"
+    }
+
+    $rootItem = Get-Item -LiteralPath $root -Force -ErrorAction Stop
+    if (($rootItem.Attributes -band [System.IO.FileAttributes]::ReparsePoint) -ne 0) {
+        throw "Refusing cleanup because the ContextVoiceReader data root is a reparse point: $root"
+    }
+
+    $relative = $full.Substring($prefix.Length)
+    $current = $root
+    foreach ($segment in $relative.Split([System.IO.Path]::DirectorySeparatorChar, [System.StringSplitOptions]::RemoveEmptyEntries)) {
+        $current = Join-Path $current $segment
+        if (Test-Path -LiteralPath $current) {
+            $item = Get-Item -LiteralPath $current -Force -ErrorAction Stop
+            if (($item.Attributes -band [System.IO.FileAttributes]::ReparsePoint) -ne 0) {
+                throw "Refusing a cleanup path containing a reparse point or junction: $current"
+            }
+        }
+    }
+}
+
 function Get-TargetSize([string]$Path, [string]$Kind) {
+    Assert-NoReparsePathComponents -Path $Path
     if (-not (Test-Path -LiteralPath $Path)) {
         return [pscustomobject]@{ Bytes = [int64]0; Files = 0 }
     }
@@ -52,17 +82,26 @@ function Get-TargetSize([string]$Path, [string]$Kind) {
         return [pscustomobject]@{ Bytes = [int64]$item.Length; Files = 1 }
     }
 
-    # Do not recurse through directory junctions or symlinks. Refuse the
-    # whole target if any descendant is a reparse point, rather than risk
-    # deleting content that resolves outside the allow-listed tree.
-    $descendants = @(Get-ChildItem -LiteralPath $Path -Force -Recurse -ErrorAction Stop)
-    foreach ($descendant in $descendants) {
-        if (($descendant.Attributes -band [System.IO.FileAttributes]::ReparsePoint) -ne 0) {
-            throw "Refusing to clean a target containing a reparse point or junction: $($descendant.FullName)"
+    # Walk one directory at a time and inspect each item before descending.
+    # This never follows a junction or symlink outside the allow-listed tree.
+    $pending = New-Object System.Collections.Stack
+    $files = New-Object 'System.Collections.Generic.List[object]'
+    $pending.Push($Path)
+    while ($pending.Count -gt 0) {
+        $currentDirectory = [string]$pending.Pop()
+        foreach ($entry in @(Get-ChildItem -LiteralPath $currentDirectory -Force -ErrorAction Stop)) {
+            if (($entry.Attributes -band [System.IO.FileAttributes]::ReparsePoint) -ne 0) {
+                throw "Refusing to clean a target containing a reparse point or junction: $($entry.FullName)"
+            }
+            if ($entry.PSIsContainer) {
+                $pending.Push($entry.FullName)
+            }
+            else {
+                $files.Add($entry)
+            }
         }
     }
 
-    $files = @($descendants | Where-Object { -not $_.PSIsContainer })
     $bytes = [int64]0
     foreach ($file in $files) {
         $bytes += [int64]$file.Length
