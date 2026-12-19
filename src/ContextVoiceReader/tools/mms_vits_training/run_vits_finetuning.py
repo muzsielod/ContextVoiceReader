@@ -1139,7 +1139,11 @@ def main():
                 # backpropagate
                 accelerator.backward(loss_disc * training_args.weight_disc)
                 if accelerator.sync_gradients:
-                    accelerator.clip_grad_norm_(discriminator.parameters(), training_args.max_grad_norm)
+                    discriminator_grad_norm = accelerator.clip_grad_norm_(
+                        discriminator.parameters(), training_args.max_grad_norm
+                    )
+                    if not torch.isfinite(discriminator_grad_norm).all():
+                        raise FloatingPointError("Non-finite MMS-VITS discriminator gradients; stopping before optimizer update.")
                 disc_optimizer.step()
                 if not training_args.do_step_schedule_per_epoch:
                     disc_lr_scheduler.step()
@@ -1177,7 +1181,11 @@ def main():
                 # backpropagate
                 accelerator.backward(total_generator_loss)
                 if accelerator.sync_gradients:
-                    accelerator.clip_grad_norm_(model.parameters(), training_args.max_grad_norm)
+                    generator_grad_norm = accelerator.clip_grad_norm_(
+                        model.parameters(), training_args.max_grad_norm
+                    )
+                    if not torch.isfinite(generator_grad_norm).all():
+                        raise FloatingPointError("Non-finite MMS-VITS generator gradients; stopping before optimizer update.")
                 gen_optimizer.step()
                 if not training_args.do_step_schedule_per_epoch:
                     gen_lr_scheduler.step()
