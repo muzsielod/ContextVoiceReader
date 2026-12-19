@@ -19,16 +19,13 @@ public sealed class GeneratedAudioQualityService
         };
 
         var manifest = new DatasetManifestService();
-        var referencePaths = new Dictionary<string, Dictionary<string, string>>(StringComparer.OrdinalIgnoreCase);
+        var referenceEntries = new Dictionary<string, Dictionary<string, RecordingEntry>>(StringComparer.OrdinalIgnoreCase);
         foreach (var languageCode in new[] { "en", "hu" })
         {
             var entries = await manifest.LoadRecordingsAsync(languageCode);
-            referencePaths[languageCode] = entries
+            referenceEntries[languageCode] = entries
                 .GroupBy(x => x.PromptId, StringComparer.OrdinalIgnoreCase)
-                .ToDictionary(
-                    group => group.Key,
-                    group => Path.GetFullPath(Path.Combine(manifest.RootDirectory, group.First().RelativePath)),
-                    StringComparer.OrdinalIgnoreCase);
+                .ToDictionary(group => group.Key, group => group.First(), StringComparer.OrdinalIgnoreCase);
         }
 
         var files = Directory.EnumerateFiles(rootDirectory, "*.wav", SearchOption.AllDirectories)
@@ -42,6 +39,7 @@ public sealed class GeneratedAudioQualityService
             var (language, promptId) = IdentifyBatchItem(fullPath);
             var expectedText = "";
             var referencePath = "";
+            var referenceDurationSeconds = 0d;
             if ((language == "en" || language == "hu") &&
                 !string.IsNullOrWhiteSpace(promptId) &&
                 promptMaps[language].TryGetValue(promptId, out var prompt))
@@ -50,9 +48,10 @@ public sealed class GeneratedAudioQualityService
             }
             if ((language == "en" || language == "hu") &&
                 !string.IsNullOrWhiteSpace(promptId) &&
-                referencePaths[language].TryGetValue(promptId, out var sourcePath))
+                referenceEntries[language].TryGetValue(promptId, out var referenceEntry))
             {
-                referencePath = sourcePath;
+                referencePath = Path.GetFullPath(Path.Combine(manifest.RootDirectory, referenceEntry.RelativePath));
+                referenceDurationSeconds = referenceEntry.DurationSeconds;
             }
 
             try
@@ -74,6 +73,14 @@ public sealed class GeneratedAudioQualityService
                     PromptId = promptId,
                     ExpectedText = expectedText,
                     DurationText = analysis.Duration.ToString(@"mm\:ss"),
+                    GeneratedDurationSeconds = analysis.Duration.TotalSeconds,
+                    ReferenceDurationSeconds = referenceDurationSeconds,
+                    ReferenceDurationText = referenceDurationSeconds > 0
+                        ? TimeSpan.FromSeconds(referenceDurationSeconds).ToString(@"mm\:ss")
+                        : "",
+                    TotalDurationRatioText = referenceDurationSeconds > 0
+                        ? $"{analysis.Duration.TotalSeconds / referenceDurationSeconds:F2}×"
+                        : "—",
                     FormatText = $"{analysis.SampleRate.ToString(CultureInfo.InvariantCulture)} Hz / {analysis.BitsPerSample}-bit / {analysis.Channels} ch",
                     PeakText = $"{analysis.PeakDbfs:F1} dBFS",
                     RmsText = $"{analysis.RmsDbfs:F1} dBFS",
@@ -96,6 +103,10 @@ public sealed class GeneratedAudioQualityService
                     Language = language.ToUpperInvariant(),
                     PromptId = promptId,
                     ExpectedText = expectedText,
+                    ReferenceDurationSeconds = referenceDurationSeconds,
+                    ReferenceDurationText = referenceDurationSeconds > 0
+                        ? TimeSpan.FromSeconds(referenceDurationSeconds).ToString(@"mm\:ss")
+                        : "",
                     Status = "FAIL",
                     Issues = "Could not read WAV: " + ex.Message
                 });
@@ -108,12 +119,13 @@ public sealed class GeneratedAudioQualityService
     public static string BuildCsv(IEnumerable<GeneratedAudioQualityItem> items)
     {
         var builder = new StringBuilder();
-        builder.AppendLine("Status,Language,PromptId,File,ReferenceFile,Duration,Format,PeakDbfs,RmsDbfs,ClippingPercent,QuietSamplesPercent,DcOffset,Issues,ExpectedText,RelativePath");
+        builder.AppendLine("Status,Language,PromptId,File,ReferenceFile,GeneratedDuration,ReferenceDurationSeconds,TotalDurationRatio,Format,PeakDbfs,RmsDbfs,ClippingPercent,QuietSamplesPercent,DcOffset,Issues,ExpectedText,RelativePath");
         foreach (var item in items)
         {
             var fields = new[]
             {
                 item.Status, item.Language, item.PromptId, item.FileName, item.ReferenceFileName, item.DurationText,
+                item.ReferenceDurationSeconds.ToString("F2", CultureInfo.InvariantCulture), item.TotalDurationRatioText,
                 item.FormatText, item.PeakText, item.RmsText, item.ClippingText,
                 item.QuietSamplesText, item.DcOffsetText, item.Issues, item.ExpectedText, item.RelativePath
             };
