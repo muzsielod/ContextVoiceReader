@@ -129,8 +129,8 @@ public sealed class MossLocalV15Service
                 try
                 {
                     var referenceBytes = await File.ReadAllBytesAsync(request.ReferenceAudioPath, cancellationToken);
-                    if (referenceBytes.Length > 48 * 1024 * 1024)
-                        throw new InvalidOperationException("Reference WAV exceeds the local server's 48 MB safety limit.");
+                    if (referenceBytes.Length > 40 * 1024 * 1024)
+                        throw new InvalidOperationException("Reference WAV exceeds the local server's 40 MB safety limit.");
 
                     var payload = new
                     {
@@ -197,9 +197,8 @@ public sealed class MossLocalV15Service
         startInfo.ArgumentList.Add("0");
         startInfo.ArgumentList.Add("--aux-cpu");
 
-        // Explicitly restrict the API server to loopback. The app sends WAV bytes
-        // only to this local process; no network service or remote endpoint is used.
-        startInfo.Environment["GGML_VULKAN_DEVICE"] = "none";
+        // The API is explicitly bound to loopback. CPU execution is forced by
+        // --n-gpu-layers 0 and --aux-cpu; no remote service is contacted.
 
         var process = new Process { StartInfo = startInfo, EnableRaisingEvents = true };
         if (!process.Start())
@@ -216,7 +215,7 @@ public sealed class MossLocalV15Service
         Action<string>? reportLine,
         CancellationToken cancellationToken)
     {
-        var deadline = DateTime.UtcNow.AddMinutes(3);
+        var deadline = DateTime.UtcNow.AddMinutes(8);
         Exception? lastError = null;
         reportLine?.Invoke("Starting the local CPU inference server and loading the v1.5 model...");
 
