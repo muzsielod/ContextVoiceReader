@@ -13,16 +13,30 @@ jobs:
     steps:
       - name: Check out source
         uses: actions/checkout@v4
-      - name: Validate PowerShell model setup script
+      - name: Validate PowerShell setup scripts
         shell: pwsh
         run: |
-          $tokens = $null
-          $errors = $null
-          [System.Management.Automation.Language.Parser]::ParseFile("src/ContextVoiceReader/tools/Setup-MossTtsNano.ps1", [ref]$tokens, [ref]$errors) | Out-Null
-          if ($errors.Count -gt 0) {
-            $errors | ForEach-Object { Write-Error $_.Message }
-            exit 1
+          $scripts = @(
+            "src/ContextVoiceReader/tools/Setup-MossTtsNano.ps1",
+            "src/ContextVoiceReader/tools/Setup-OfflineWhisper.ps1"
+          )
+          foreach ($script in $scripts) {
+            $tokens = $null
+            $errors = $null
+            [System.Management.Automation.Language.Parser]::ParseFile($script, [ref]$tokens, [ref]$errors) | Out-Null
+            if ($errors.Count -gt 0) {
+              $errors | ForEach-Object { Write-Error ("${script}: " + $_.Message) }
+              exit 1
+            }
           }
+      - name: Set up Python for script validation
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Validate local Python tools
+        run: |
+          python -m py_compile src/ContextVoiceReader/tools/Prepare-OfflineWhisper.py
+          python -m py_compile src/ContextVoiceReader/tools/Transcribe-OfflineWhisper.py
       - name: Set up .NET
         uses: actions/setup-dotnet@v4
         with:
