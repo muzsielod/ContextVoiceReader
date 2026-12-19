@@ -52,7 +52,17 @@ function Get-TargetSize([string]$Path, [string]$Kind) {
         return [pscustomobject]@{ Bytes = [int64]$item.Length; Files = 1 }
     }
 
-    $files = @(Get-ChildItem -LiteralPath $Path -File -Force -Recurse -ErrorAction Stop)
+    # Do not recurse through directory junctions or symlinks. Refuse the
+    # whole target if any descendant is a reparse point, rather than risk
+    # deleting content that resolves outside the allow-listed tree.
+    $descendants = @(Get-ChildItem -LiteralPath $Path -Force -Recurse -ErrorAction Stop)
+    foreach ($descendant in $descendants) {
+        if (($descendant.Attributes -band [System.IO.FileAttributes]::ReparsePoint) -ne 0) {
+            throw "Refusing to clean a target containing a reparse point or junction: $($descendant.FullName)"
+        }
+    }
+
+    $files = @($descendants | Where-Object { -not $_.PSIsContainer })
     $bytes = [int64]0
     foreach ($file in $files) {
         $bytes += [int64]$file.Length
