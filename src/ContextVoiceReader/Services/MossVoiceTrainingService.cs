@@ -373,7 +373,7 @@ public sealed class MossVoiceTrainingService
             startInfo.ArgumentList.Add("--learning-rate");
             startInfo.ArgumentList.Add("0.00001");
             startInfo.ArgumentList.Add("--save-every-steps");
-            startInfo.ArgumentList.Add("5");
+            startInfo.ArgumentList.Add("1");
             startInfo.ArgumentList.Add("--resume");
             startInfo.Environment["HF_HUB_OFFLINE"] = "1";
             startInfo.Environment["HF_HUB_DISABLE_TELEMETRY"] = "1";
