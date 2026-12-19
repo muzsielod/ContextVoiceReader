@@ -12,14 +12,14 @@ The Voice training tab in this preview disables the MOSS runtime, dataset-prepar
 
 ### Cleanup scope
 
-The cleanup action removes only these exact local paths:
+The cleanup action removes these two dedicated local directories in full:
 
 - `%LOCALAPPDATA%\ContextVoiceReader\ModelRuntime\MOSS-VoiceTraining` — dedicated Python/uv environment, MOSS BF16 checkpoint, audio tokenizer, Hugging Face and uv caches.
-- `%LOCALAPPDATA%\ContextVoiceReader\VoiceData\Training\Datasets\Dataset-Current` — MOSS-encoded audio-code dataset and partial data.
-- `%LOCALAPPDATA%\ContextVoiceReader\VoiceData\Training\Runs\PersonalVoice-LoRA` — failed run files and any local checkpoints.
-- `%LOCALAPPDATA%\ContextVoiceReader\VoiceData\Training\active-dataset.json` — active MOSS dataset marker.
+- `%LOCALAPPDATA%\ContextVoiceReader\VoiceData\Training` — the entire retired training workspace, including encoded audio-code data, manifests, partial files, runs, checkpoints and markers.
 
-It does **not** remove source WAV recordings, manifests, generated speech, reports, Whisper-ASR, MOSS-TTS-Nano or the separate Q8 OpenMOSS inference runtime. Other contents of `VoiceData\Training` are left untouched. The cleanup script is allow-list based, reports its estimated reclaimable size, refuses a target that is itself a reparse point/junction, and can be run in preview mode without `-Apply`.
+It does **not** remove source WAV recordings under `VoiceData\imports`, their language manifests, generated speech and reports, Whisper-ASR, MOSS-TTS-Nano or the separate Q8 OpenMOSS inference runtime. Other folders under `VoiceData` are outside the cleanup allow-list.
+
+The cleanup has a read-only size preview before confirmation. It walks ordinary directories without following reparse points; symlinks/junctions inside the dedicated roots are removed as link objects, not traversed. Their targets are not followed. The cleanup refuses either top-level cleanup root if it is itself a reparse point.
 
 ### Smaller bilingual model under evaluation: MMS-VITS
 
