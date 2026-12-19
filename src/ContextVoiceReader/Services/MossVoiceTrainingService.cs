@@ -47,6 +47,12 @@ public sealed class MossVoiceTrainingService
 
     public bool IsBusy => _busy;
 
+    public bool HasCleanupTargets =>
+        Directory.Exists(RuntimeRoot) ||
+        Directory.Exists(Path.Combine(TrainingRoot, "Datasets", "Dataset-Current")) ||
+        Directory.Exists(RunDirectory) ||
+        File.Exists(ActiveDatasetMarkerPath);
+
     public bool CanRequestStop => _busy && !string.IsNullOrWhiteSpace(_activeStopFile);
 
     public bool IsRuntimePrepared =>
@@ -408,6 +414,47 @@ public sealed class MossVoiceTrainingService
     {
         Directory.CreateDirectory(TrainingRoot);
         Process.Start(new ProcessStartInfo("explorer.exe", TrainingRoot) { UseShellExecute = true });
+    }
+
+    public async Task CleanupTrainingArtifactsAsync(Action<string>? reportLine = null)
+    {
+        if (_busy)
+            throw new InvalidOperationException("Stop the active voice-training operation before cleanup.");
+        if (!HasCleanupTargets)
+        {
+            reportLine?.Invoke("No MOSS-only training files were found. Nothing needs to be removed.");
+            return;
+        }
+
+        var script = Path.Combine(AppContext.BaseDirectory, "tools", "Cleanup-MossV15Training.ps1");
+        if (!File.Exists(script))
+            throw new FileNotFoundException("The targeted MOSS training cleanup script was not found.", script);
+
+        _busy = true;
+        try
+        {
+            var startInfo = CreateProcessStartInfo("powershell.exe");
+            startInfo.WorkingDirectory = AppContext.BaseDirectory;
+            startInfo.ArgumentList.Add("-NoProfile");
+            startInfo.ArgumentList.Add("-ExecutionPolicy");
+            startInfo.ArgumentList.Add("Bypass");
+            startInfo.ArgumentList.Add("-File");
+            startInfo.ArgumentList.Add(script);
+            startInfo.ArgumentList.Add("-Apply");
+
+            await RunProcessAsync(
+                startInfo,
+                reportLine,
+                "The MOSS training cleanup did not complete.");
+
+            if (HasCleanupTargets)
+                throw new InvalidOperationException(
+                    "Cleanup returned successfully, but one or more MOSS training targets still exist.");
+        }
+        finally
+        {
+            _busy = false;
+        }
     }
 
     private void EnsureRuntimePrepared()
