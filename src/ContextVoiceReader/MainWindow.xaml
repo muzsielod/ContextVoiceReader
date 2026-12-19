@@ -1,7 +1,7 @@
 <Window x:Class="ContextVoiceReader.MainWindow"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-        Title="ContextVoiceReader — PERSONAL VOICE TRAINING 0.7.0" Height="760" Width="1120"
+        Title="ContextVoiceReader — LOCAL BILINGUAL VOICE 0.8.0" Height="760" Width="1120"
         MinHeight="650" MinWidth="900" WindowStartupLocation="CenterScreen">
     <DockPanel>
         <Border DockPanel.Dock="Top" Background="#172536" Padding="20,14">
@@ -421,126 +421,107 @@
                         </Border>
 
                         <TextBlock Margin="0,14,0,0" Foreground="#526273" TextWrapping="Wrap"
-                                   Text="Milestone 0.7: local bilingual synthesis validation and experimental LoRA voice training with MOSS v1.5, WAV integrity screening, offline speech recognition, estimated pacing/pause analysis and final HTML/CSV/JSON reports. Human A/B listening remains necessary for naturalness and speaker similarity."/>
+                                   Text="Milestone 0.8: local MMS-VITS English/Hungarian base-model CPU evaluation and recording-set readiness analysis. The prior MOSS v1.5 CPU training experiment is retired. The baseline uses generic pretrained voices; speaker adaptation is a later milestone and requires a separate training feasibility test."/>
                     </StackPanel>
                 </ScrollViewer>
             </TabItem>
-            <TabItem Header="Voice training">
+            <TabItem Header="Voice model">
                 <ScrollViewer VerticalScrollBarVisibility="Auto">
                     <StackPanel Margin="24" MaxWidth="940" HorizontalAlignment="Left">
-                        <TextBlock Text="Voice training — compact bilingual model evaluation"
+                        <TextBlock Text="MMS-VITS — local bilingual model evaluation"
                                    FontSize="22" FontWeight="SemiBold"/>
                         <TextBlock Margin="0,6,0,14" TextWrapping="Wrap"
-                                   Text="The earlier MOSS v1.5 training attempt is retired on this PC: its 4B BF16 model took over an hour per CPU step and then produced a non-finite loss. The smaller candidate being evaluated is MMS-VITS: separate English and Hungarian single-speaker models, each about 145 MB. CPU training throughput must be measured before a trainer is enabled."/>
+                                   Text="The replacement candidate is Meta MMS-VITS: two separate VITS text-to-speech checkpoints, one for English and one for Hungarian. This milestone measures base-model CPU inference and checks the existing recording set. It does not fine-tune your voice yet."/>
                         <Border Background="#FFF6E5" BorderBrush="#E7C77B" BorderThickness="1"
                                 CornerRadius="8" Padding="14" Margin="0,0,0,14">
                             <StackPanel>
-                                <TextBlock Text="Replacement candidate and existing disk usage"
-                                           FontWeight="SemiBold"/>
+                                <TextBlock Text="Important model and data constraints" FontWeight="SemiBold"/>
                                 <TextBlock Margin="0,5,0,0" TextWrapping="Wrap"
-                                           Text="The replacement MMS-VITS candidate is much smaller (about 145 MB per language checkpoint), but its fine-tuning recipe recommends GPU acceleration and a larger recording set. No MMS model files are downloaded by this cleanup build."/>
+                                           Text="The public checkpoints are about 145 MB each. Setup also installs a separate private Python/PyTorch CPU runtime. The public model weights and any fine-tuned derivatives are licensed CC BY-NC 4.0 (non-commercial use only)."/>
                                 <TextBlock Margin="0,5,0,0" TextWrapping="Wrap"
-                                           Text="The public MMS models are licensed CC BY-NC 4.0. The proposed setup will remain local. The current 22 English and 25 Hungarian samples are below the upstream recipe's 80–150 sample guidance, so quality is not assured."/>
+                                           Text="The published VITS/MMS fine-tuning guide describes good results with roughly 80–150 samples. Your English and Hungarian models are separate, and the current 22/25-recording pilot is below that example range for each language. This is guidance, not a hard technical cutoff."/>
                                 <TextBlock Margin="0,5,0,0" TextWrapping="Wrap"
-                                           Text="This build disables the failed MOSS training actions. Use the cleanup control below to remove only MOSS training files; it leaves the existing Q8 inference model, Nano runtime, Whisper and original WAV recordings intact."/>
+                                           Text="All setup and inference remain local after the public model download. Your WAVs, manifests, generated speech and trained weights are never uploaded. No training action is enabled in this evaluation stage."/>
                             </StackPanel>
                         </Border>
 
-                        <TextBlock Text="1. Retired MOSS training runtime"
+                        <TextBlock Text="1. Prepare the public base checkpoints"
                                    FontSize="18" FontWeight="SemiBold" Margin="0,2,0,6"/>
-                        <TextBlock x:Name="VoiceTrainingRuntimeStatusText" Margin="0,0,0,8"
-                                   TextWrapping="Wrap"
-                                   Text="Training runtime has not been prepared."/>
-                        <WrapPanel Margin="0,0,0,10">
-                            <Button x:Name="VoiceTrainingPrepareRuntimeButton"
-                                    Content="Prepare training runtime + model assets"
-                                    Click="PrepareVoiceTrainingRuntime_Click"
-                                    MinWidth="320" FontWeight="SemiBold" Background="#DCEBFA"/>
-                            <Button x:Name="VoiceTrainingPreflightButton"
-                                    Content="Check CPU/RAM readiness"
-                                    Click="CheckVoiceTrainingPreflight_Click"
-                                    MinWidth="190"/>
-                        </WrapPanel>
-
-                        <Separator Margin="0,10,0,14"/>
-                        <TextBlock Text="2. Retired MOSS audio-code dataset"
-                                   FontSize="18" FontWeight="SemiBold"/>
-                        <TextBlock Margin="0,4,0,8" TextWrapping="Wrap"
-                                   Text="The app reads the indexed original WAVs and matches each one to its English or Hungarian prompt text. The tokenizer converts each WAV to MOSS audio codes one file at a time. The split is grouped by prompt ID, so another take of the same prompt cannot leak into both training and validation."/>
-                        <TextBlock x:Name="VoiceTrainingDatasetStatusText" Margin="0,0,0,8"
-                                   TextWrapping="Wrap" Text="No dataset prepared."/>
-                        <Button x:Name="VoiceTrainingPrepareDatasetButton"
-                                Content="Prepare local bilingual dataset"
-                                Click="PrepareVoiceTrainingDataset_Click"
+                        <TextBlock x:Name="MmsVitsRuntimeStatusText" Margin="0,0,0,8"
+                                   TextWrapping="Wrap" Text="MMS-VITS runtime is not prepared."/>
+                        <Button x:Name="PrepareMmsVitsButton"
+                                Content="Prepare local CPU runtime + models"
+                                Click="PrepareMmsVits_Click"
                                 MinWidth="280" HorizontalAlignment="Left"
                                 FontWeight="SemiBold" Background="#DCEBFA"/>
 
                         <Separator Margin="0,16,0,14"/>
-                        <TextBlock Text="3. Retired MOSS LoRA training"
+                        <TextBlock Text="2. Run the offline CPU baseline"
                                    FontSize="18" FontWeight="SemiBold"/>
-                        <Grid Margin="0,8,0,8">
-                            <Grid.ColumnDefinitions>
-                                <ColumnDefinition Width="180"/>
-                                <ColumnDefinition Width="110"/>
-                                <ColumnDefinition Width="*"/>
-                            </Grid.ColumnDefinitions>
-                            <TextBlock Text="Total optimizer steps" VerticalAlignment="Center"/>
-                            <TextBox x:Name="VoiceTrainingMaximumStepsBox" Grid.Column="1"
-                                     Text="3" VerticalContentAlignment="Center"/>
-                            <TextBlock Grid.Column="2" Margin="10,0,0,0"
-                                       TextWrapping="Wrap" VerticalAlignment="Center"
-                                       Text="Initial default is a 3-step smoke test. Increase this number later to continue from the latest checkpoint; it is a total target, not extra steps."/>
-                        </Grid>
+                        <TextBlock Margin="0,4,0,8" TextWrapping="Wrap"
+                                   Text="This synthesizes two short standard texts per language using the unmodified public checkpoints. It records model load time, generation time and real-time factor (RTF), then saves four WAVs and a JSON report. RTF below 1.0 means faster than real time. These samples are the models' generic pretrained voices, not your personal voice."/>
                         <WrapPanel Margin="0,0,0,8">
-                            <Button x:Name="VoiceTrainingRunButton"
-                                    Content="Run / resume adapter training"
-                                    Click="RunVoiceTraining_Click"
-                                    MinWidth="250" FontWeight="SemiBold" Background="#DCEBFA"/>
-                            <Button x:Name="VoiceTrainingStopButton"
-                                    Content="Stop after current step"
-                                    Click="StopVoiceTraining_Click"
-                                    IsEnabled="False"/>
-                            <Button x:Name="VoiceTrainingOpenFolderButton"
-                                    Content="Open local training folder"
-                                    Click="OpenVoiceTrainingFolder_Click"/>
-                            <Button x:Name="VoiceTrainingCleanupButton"
-                                    Content="Clean up MOSS training files"
-                                    Click="CleanupMossTrainingFiles_Click"
-                                    IsEnabled="False" FontWeight="SemiBold"
-                                    Background="#F8DFD8"/>
-                            <ProgressBar x:Name="VoiceTrainingProgress" Width="140" Height="16"
+                            <Button x:Name="RunMmsVitsBenchmarkButton"
+                                    Content="Run English + Hungarian CPU benchmark"
+                                    Click="RunMmsVitsBenchmark_Click"
+                                    MinWidth="300" FontWeight="SemiBold" Background="#DCEBFA"/>
+                            <Button x:Name="MmsVitsOpenResultsButton"
+                                    Content="Open local results folder"
+                                    Click="OpenMmsVitsResults_Click"/>
+                            <ProgressBar x:Name="MmsVitsProgress" Width="140" Height="16"
                                          Margin="10,9,0,0" IsIndeterminate="False"
                                          Visibility="Collapsed"/>
                         </WrapPanel>
-                        <TextBlock x:Name="VoiceTrainingStatusText" Margin="4,2,4,8"
+                        <TextBlock x:Name="MmsVitsBenchmarkStatusText" Margin="0,2,0,8"
+                                   TextWrapping="Wrap"
+                                   Text="No MMS-VITS CPU benchmark has been run yet."/>
+
+                        <Separator Margin="0,16,0,14"/>
+                        <TextBlock Text="3. Check the existing voice dataset"
+                                   FontSize="18" FontWeight="SemiBold"/>
+                        <TextBlock Margin="0,4,0,8" TextWrapping="Wrap"
+                                   Text="The app checks the local English and Hungarian manifests, verifies each WAV can be read, measures duration and sample rate, and counts approved/unreviewed samples and duplicate prompt IDs. It does not alter any recording."/>
+                        <Button x:Name="AnalyzeMmsVitsDatasetButton"
+                                Content="Analyze local English + Hungarian recordings"
+                                Click="AnalyzeMmsVitsDataset_Click"
+                                MinWidth="300" HorizontalAlignment="Left"
+                                FontWeight="SemiBold" Background="#DCEBFA"/>
+                        <TextBlock x:Name="MmsVitsDatasetStatusText" Margin="0,8,0,8"
+                                   TextWrapping="Wrap"
+                                   Text="The local recording manifest has not been analyzed for MMS-VITS."/>
+
+                        <Separator Margin="0,16,0,14"/>
+                        <TextBlock Text="Retired MOSS training cleanup"
+                                   FontSize="18" FontWeight="SemiBold"/>
+                        <TextBlock x:Name="MossLegacyCleanupStatusText" Margin="0,4,0,8"
+                                   TextWrapping="Wrap"
+                                   Text="No retired MOSS training files were found."/>
+                        <Button x:Name="MossLegacyCleanupButton"
+                                Content="Clean up residual MOSS training files"
+                                Click="CleanupLegacyMossTraining_Click"
+                                MinWidth="290" HorizontalAlignment="Left"
+                                IsEnabled="False" Background="#F8DFD8"/>
+
+                        <Separator Margin="0,16,0,14"/>
+                        <TextBlock Text="Current operation" FontWeight="SemiBold"/>
+                        <TextBlock x:Name="MmsVitsStatusText" Margin="0,4,0,8"
                                    FontWeight="SemiBold" TextWrapping="Wrap"
-                                   Text="Prepare the training runtime, then create the local dataset."/>
-                        <TextBlock Text="Local output directory" FontWeight="SemiBold"/>
-                        <TextBlock x:Name="VoiceTrainingOutputPathText" Margin="0,3,0,10"
+                                   Text="Prepare the public checkpoints to begin."/>
+                        <TextBlock Text="Local output / report path" FontWeight="SemiBold"/>
+                        <TextBlock x:Name="MmsVitsOutputPathText" Margin="0,3,0,10"
                                    Foreground="#526273" TextWrapping="Wrap"/>
-                        <TextBlock Text="Training log" FontWeight="SemiBold"/>
-                        <TextBox x:Name="VoiceTrainingLogText" Margin="0,4,0,12" Height="220"
+                        <TextBlock Text="Local log" FontWeight="SemiBold"/>
+                        <TextBox x:Name="MmsVitsLogText" Margin="0,4,0,12" Height="220"
                                  IsReadOnly="True" AcceptsReturn="True" TextWrapping="Wrap"
                                  VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled"/>
-                        <Border Background="#EEF5FB" BorderBrush="#C8D9E8" BorderThickness="1"
-                                CornerRadius="6" Padding="12" Margin="0,0,0,10">
-                            <StackPanel>
-                                <TextBlock Text="What the replacement evaluation will test"
-                                           FontWeight="SemiBold"/>
-                                <TextBlock Margin="0,5,0,0" TextWrapping="Wrap"
-                                           Text="The proposed MMS-VITS path uses two small language-specific VITS checkpoints. It should produce a persistent single-speaker model without supplying a reference WAV to every synthesis request, once training and reader integration are proven."/>
-                                <TextBlock Margin="0,5,0,0" TextWrapping="Wrap"
-                                           Text="CPU training speed and quality on the existing recordings remain unverified. The next step is a short local feasibility benchmark before any model is downloaded or any long training job is started."/>
-                            </StackPanel>
-                        </Border>
                     </StackPanel>
                 </ScrollViewer>
             </TabItem>
             <TabItem Header="Project status">
                 <StackPanel Margin="24">
-                    <TextBlock Text="Milestone 0.7.1 — Smaller bilingual voice-model evaluation" FontSize="22" FontWeight="SemiBold"/>
+                    <TextBlock Text="Milestone 0.8.0 — MMS-VITS bilingual model feasibility" FontSize="22" FontWeight="SemiBold"/>
                     <TextBlock Margin="0,10,0,0" Text="Implemented: local WAV recording, guided bilingual prompts, local dataset manifest, audio quality screening, offline Whisper comparison, MOSS v1.5 synthesis validation and local A/B playback. The experimental 4B MOSS CPU training path is retired on this hardware."/>
-                    <TextBlock Margin="0,10,0,0" Text="Under evaluation: compact MMS-VITS English and Hungarian single-speaker models. Their CPU training speed and quality on the existing recordings are not yet validated. The current Voice training tab offers cleanup of only the failed MOSS training assets. Still planned: CPU benchmark, bilingual speaker adaptation, reference-free inference integration, concept reader, forced alignment, phoneme-level pronunciation scoring, speaker-similarity analysis, contextual narration planner, EPUB/PDF parsing and audio export."/>
+                    <TextBlock Margin="0,10,0,0" Text="Implemented in this milestone: isolated local MMS-VITS CPU runtime, pinned public English/Hungarian generator downloads, offline base-model synthesis benchmark and local recording-set readiness report. No fine-tuning is started. The unmodified base models do not speak in the user voice. Next: assess the measured CPU results and dataset quality, then implement a tightly bounded training smoke test only if justified. Later: bilingual speaker adaptation, reference-free inference integration, concept reader, forced alignment, phoneme-level pronunciation scoring, speaker-similarity analysis, contextual narration planner, EPUB/PDF parsing and audio export."/>
                 </StackPanel>
             </TabItem>
         </TabControl>
