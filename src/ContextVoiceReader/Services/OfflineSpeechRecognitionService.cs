@@ -155,18 +155,21 @@ public sealed class OfflineSpeechRecognitionService
             var batchOutput = JsonSerializer.Deserialize<WhisperBatchOutput>(outputText, JsonOptions)
                 ?? throw new InvalidOperationException("Whisper returned an empty result file.");
 
-            var resultsByPrompt = batchOutput.Results
-                .GroupBy(result => result.PromptId, StringComparer.OrdinalIgnoreCase)
+            var resultsByGeneratedPath = batchOutput.Results
+                .Where(result => !string.IsNullOrWhiteSpace(result.GeneratedAudioPath))
+                .GroupBy(result => Path.GetFullPath(result.GeneratedAudioPath), StringComparer.OrdinalIgnoreCase)
                 .ToDictionary(group => group.Key, group => group.First(), StringComparer.OrdinalIgnoreCase);
 
             var results = new List<SpeechRecognitionResult>(pairs.Length);
             foreach (var item in pairs)
             {
-                resultsByPrompt.TryGetValue(item.PromptId, out var output);
+                resultsByGeneratedPath.TryGetValue(Path.GetFullPath(item.FullPath), out var output);
                 output ??= new WhisperPairOutput
                 {
                     PromptId = item.PromptId,
                     Language = item.Language.Equals("HU", StringComparison.OrdinalIgnoreCase) ? "hu" : "en",
+                    ReferenceAudioPath = item.ReferenceAudioPath,
+                    GeneratedAudioPath = item.FullPath,
                     Reference = new WhisperAudioOutput { Error = "No transcription result was returned." },
                     Generated = new WhisperAudioOutput { Error = "No transcription result was returned." }
                 };
@@ -481,6 +484,8 @@ public sealed class OfflineSpeechRecognitionService
     {
         public string PromptId { get; set; } = "";
         public string Language { get; set; } = "";
+        public string ReferenceAudioPath { get; set; } = "";
+        public string GeneratedAudioPath { get; set; } = "";
         public WhisperAudioOutput Reference { get; set; } = new();
         public WhisperAudioOutput Generated { get; set; } = new();
     }
