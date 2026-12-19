@@ -19,7 +19,7 @@ public static class WaveFileAnalyzer
         bufferSize -= bufferSize % Math.Max(1, format.BlockAlign);
         var buffer = new byte[bufferSize];
         long totalSamples = 0, clipped = 0, quiet = 0;
-        double peak = 0;
+        double peak = 0, sum = 0, sumSquares = 0;
 
         while (true)
         {
@@ -61,6 +61,8 @@ public static class WaveFileAnalyzer
                 if (!double.IsFinite(normalized)) normalized = 0;
                 var magnitude = Math.Abs(normalized);
                 if (magnitude > peak) peak = magnitude;
+                sum += normalized;
+                sumSquares += normalized * normalized;
                 if (isClipped) clipped++;
                 if (magnitude < 0.003) quiet++;
             }
@@ -75,6 +77,10 @@ public static class WaveFileAnalyzer
             Channels = format.Channels,
             BitsPerSample = format.BitsPerSample,
             PeakDbfs = peak <= 0 ? -120 : 20 * Math.Log10(peak),
+            RmsDbfs = totalSamples == 0 || sumSquares <= 0
+                ? -120
+                : 20 * Math.Log10(Math.Sqrt(sumSquares / totalSamples)),
+            DcOffset = totalSamples == 0 ? 0 : sum / totalSamples,
             ClippedSamplePercent = totalSamples == 0 ? 0 : clipped * 100.0 / totalSamples,
             EstimatedSilencePercent = totalSamples == 0 ? 0 : quiet * 100.0 / totalSamples
         };

@@ -1,7 +1,7 @@
 <Window x:Class="ContextVoiceReader.MainWindow"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-        Title="ContextVoiceReader — LOCAL MODEL BUILD 0.3.0" Height="760" Width="1120"
+        Title="ContextVoiceReader — LOCAL MODEL BUILD 0.4.0" Height="760" Width="1120"
         MinHeight="650" MinWidth="900" WindowStartupLocation="CenterScreen">
     <DockPanel>
         <Border DockPanel.Dock="Top" Background="#172536" Padding="20,14">
@@ -11,7 +11,7 @@
                     <ColumnDefinition Width="Auto"/>
                 </Grid.ColumnDefinitions>
                 <StackPanel Grid.Column="0" VerticalAlignment="Center">
-                    <TextBlock Text="ContextVoiceReader — BUILD 0.3.0" Foreground="White" FontSize="23" FontWeight="SemiBold"/>
+                    <TextBlock Text="ContextVoiceReader — BUILD 0.4.0" Foreground="White" FontSize="23" FontWeight="SemiBold"/>
                     <TextBlock Text="Your voice. Context-aware narration. English + Hungarian." Foreground="#C8D6E5" Margin="0,4,0,0"/>
                 </StackPanel>
                 <Button x:Name="RebuildManifestButton" Grid.Column="1"
@@ -208,6 +208,44 @@
                         <TextBlock Text="Batch log" FontWeight="SemiBold"/>
                         <TextBox x:Name="BatchLogText" Margin="0,4,0,10" Height="125" IsReadOnly="True"
                                  AcceptsReturn="True" TextWrapping="Wrap" VerticalScrollBarVisibility="Auto"/>
+
+                        <Separator Margin="0,18,0,12"/>
+                        <TextBlock Text="Generated speech quality check" FontSize="18" FontWeight="SemiBold"/>
+                        <TextBlock Margin="0,4,0,8" TextWrapping="Wrap"
+                                   Text="Scan every generated WAV under the local Generated folder, including both language batches. Checks WAV readability, duration, format, peak level, RMS level, clipping-like peaks, quiet samples and DC offset. The scan and CSV report stay on this PC. It cannot automatically verify the words spoken or measure voice similarity; those still need listening review."/>
+                        <WrapPanel Margin="0,4,0,8">
+                            <Button x:Name="AnalyzeGeneratedAudioButton" Content="Analyze generated WAVs"
+                                    Click="AnalyzeGeneratedAudio_Click" MinWidth="190" FontWeight="SemiBold"
+                                    Background="#DCEBFA"/>
+                            <Button x:Name="OpenSelectedGeneratedAudioButton" Content="Open generated WAV"
+                                    Click="OpenSelectedGeneratedAudio_Click" IsEnabled="False"/>
+                            <Button x:Name="OpenSelectedReferenceAudioButton" Content="Open reference WAV"
+                                    Click="OpenSelectedReferenceAudio_Click" IsEnabled="False"/>
+                            <Button Content="Open QA report folder" Click="OpenQualityReportFolder_Click"/>
+                        </WrapPanel>
+                        <TextBlock x:Name="GeneratedAudioQualityStatusText" Margin="4,2,4,4"
+                                   FontWeight="SemiBold"
+                                   Text="Run the scan after generating the English and Hungarian batches."/>
+                        <TextBlock x:Name="QualityReportPathText" Margin="4,0,4,8"
+                                   Foreground="#526273" TextWrapping="Wrap"/>
+                        <DataGrid x:Name="GeneratedAudioQualityGrid" Height="300"
+                                  AutoGenerateColumns="False" CanUserAddRows="False"
+                                  CanUserDeleteRows="False" IsReadOnly="True"
+                                  SelectionMode="Single" HeadersVisibility="Column"
+                                  Margin="0,0,0,10">
+                            <DataGrid.Columns>
+                                <DataGridTextColumn Header="Result" Binding="{Binding Status}" Width="75"/>
+                                <DataGridTextColumn Header="Language" Binding="{Binding Language}" Width="75"/>
+                                <DataGridTextColumn Header="Prompt" Binding="{Binding PromptId}" Width="135"/>
+                                <DataGridTextColumn Header="Duration" Binding="{Binding DurationText}" Width="75"/>
+                                <DataGridTextColumn Header="Peak" Binding="{Binding PeakText}" Width="85"/>
+                                <DataGridTextColumn Header="RMS" Binding="{Binding RmsText}" Width="85"/>
+                                <DataGridTextColumn Header="Clipping" Binding="{Binding ClippingText}" Width="85"/>
+                                <DataGridTextColumn Header="Quiet samples" Binding="{Binding QuietSamplesText}" Width="100"/>
+                                <DataGridTextColumn Header="Expected text" Binding="{Binding ExpectedText}" Width="*"/>
+                                <DataGridTextColumn Header="Issues" Binding="{Binding Issues}" Width="220"/>
+                            </DataGrid.Columns>
+                        </DataGrid>
 
                         <TextBlock Margin="0,14,0,0" Foreground="#526273" TextWrapping="Wrap"
                                    Text="This first test evaluates basic bilingual synthesis and voice similarity. We will not assume that contextual emotion control works until we test it locally."/>
