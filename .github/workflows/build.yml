@@ -21,7 +21,8 @@ jobs:
             "src/ContextVoiceReader/tools/Setup-OfflineWhisper.ps1",
             "src/ContextVoiceReader/tools/Setup-OpenMossLocalV15.ps1",
             "src/ContextVoiceReader/tools/Setup-MossV15Training.ps1",
-            "src/ContextVoiceReader/tools/Cleanup-MossV15Training.ps1"
+            "src/ContextVoiceReader/tools/Cleanup-MossV15Training.ps1",
+            "src/ContextVoiceReader/tools/Setup-MmsVits.ps1"
           )
           foreach ($script in $scripts) {
             $tokens = $null
@@ -47,6 +48,8 @@ jobs:
           python -m py_compile src/ContextVoiceReader/tools/Prepare-MossV15TrainingData.py
           python -m py_compile src/ContextVoiceReader/tools/Probe-MossV15Training.py
           python -m py_compile src/ContextVoiceReader/tools/Train-MossV15-LoRA.py
+          python -m py_compile src/ContextVoiceReader/tools/Prepare-MmsVitsModels.py
+          python -m py_compile src/ContextVoiceReader/tools/Benchmark-MmsVits.py
       - name: Set up .NET
         uses: actions/setup-dotnet@v4
         with:
