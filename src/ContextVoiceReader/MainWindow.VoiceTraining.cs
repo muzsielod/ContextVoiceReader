@@ -73,26 +73,61 @@ public partial class MainWindow
         if (_voiceTrainingBusy || _voiceTraining.IsBusy || !_voiceTraining.HasCleanupTargets)
             return;
 
-        var confirmation = MessageBox.Show(
-            this,
-            "This permanently removes only the failed MOSS v1.5 training installation and its generated training files:\n\n" +
-            "• The separate MOSS-VoiceTraining Python/uv environment, downloaded BF16 base model, audio tokenizer, Hugging Face cache and package cache.\n" +
-            "• The MOSS audio-code dataset under VoiceData\\Training\\Datasets\\Dataset-Current.\n" +
-            "• The failed MOSS LoRA run/checkpoints under VoiceData\\Training\\Runs\\PersonalVoice-LoRA.\n" +
-            "• The active MOSS training-dataset marker.\n\n" +
-            "It does NOT remove your 47 original WAV recordings, recording manifests, generated speech, Whisper-ASR, MOSS-TTS-Nano or the separate Q8 OpenMOSS inference model. Other files under VoiceData are left alone.\n\n" +
-            "The cleanup script first checks the exact allow-listed paths and reports the reclaimed size. Continue?",
-            "Clean up failed MOSS training files",
-            MessageBoxButton.YesNo,
-            MessageBoxImage.Warning);
-        if (confirmation != MessageBoxResult.Yes)
-            return;
-
+        string preview;
         _voiceTrainingBusy = true;
         VoiceTrainingLogText.Clear();
         VoiceTrainingProgress.Visibility = Visibility.Visible;
         VoiceTrainingProgress.IsIndeterminate = true;
-        VoiceTrainingStatusText.Text = "Removing only the retired MOSS training runtime, audio-code dataset and failed checkpoints...";
+        VoiceTrainingStatusText.Text = "Checking the exact MOSS-only cleanup targets and estimating their disk usage. No files will be deleted during this preview.";
+        UpdateVoiceTrainingAvailability();
+        try
+        {
+            preview = await _voiceTraining.PreviewCleanupAsync(AppendVoiceTrainingLog);
+        }
+        catch (Exception ex)
+        {
+            VoiceTrainingStatusText.Text = "The cleanup preview could not be completed. No files were deleted. " + ex.Message;
+            AppendVoiceTrainingLog(ex.ToString());
+            MessageBox.Show(
+                this,
+                "The MOSS cleanup preview failed. No files were deleted.\n\n" + ex.Message,
+                "Cleanup preview failed",
+                MessageBoxButton.OK,
+                MessageBoxImage.Warning);
+            return;
+        }
+        finally
+        {
+            _voiceTrainingBusy = false;
+            VoiceTrainingProgress.IsIndeterminate = false;
+            VoiceTrainingProgress.Visibility = Visibility.Collapsed;
+            UpdateVoiceTrainingAvailability();
+        }
+
+        if (!_voiceTraining.HasCleanupTargets)
+        {
+            VoiceTrainingStatusText.Text = "No MOSS-only training files remain. Nothing was deleted.";
+            return;
+        }
+
+        var confirmation = MessageBox.Show(
+            this,
+            "The following read-only preview identifies the exact cleanup targets and estimated reclaimable space:\n\n" +
+            preview +
+            "\nOnly these MOSS training paths will be removed. Your 47 original WAV recordings, recording manifests, generated speech, Whisper-ASR, MOSS-TTS-Nano and the separate Q8 OpenMOSS inference model are not targets. Other files under VoiceData are left alone.\n\nProceed with permanent deletion?",
+            "Confirm MOSS training cleanup",
+            MessageBoxButton.YesNo,
+            MessageBoxImage.Warning);
+        if (confirmation != MessageBoxResult.Yes)
+        {
+            VoiceTrainingStatusText.Text = "Cleanup cancelled. No files were deleted.";
+            return;
+        }
+
+        _voiceTrainingBusy = true;
+        VoiceTrainingProgress.Visibility = Visibility.Visible;
+        VoiceTrainingProgress.IsIndeterminate = true;
+        VoiceTrainingStatusText.Text = "Removing only the approved MOSS training targets...";
         UpdateVoiceTrainingAvailability();
 
         var completed = false;
