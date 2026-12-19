@@ -66,20 +66,20 @@ The earlier 0.6 bilingual synthesis-validation workflow remains available:
 - Main local synthesis validation: OpenMOSS **MOSS-TTS-Local-Transformer v1.5**, using its Q8 GGUF runtime on CPU and a local loopback server.
 - Legacy comparison engine: MOSS-TTS-Nano ONNX CPU runtime.
 - Offline speech recognition: faster-whisper 1.2.1 / CTranslate2 CPU INT8 with multilingual large-v3-turbo.
-- The separate MOSS Q8 inference engine and Nano runtime are not part of the retired MOSS training cl## MMS-VITS evaluation and personal-voice workflow
+- The separate MOSS Q8 inference engine and Nano runtime are not part of the retired MOSS training cleanup.
 
-1. Open **Voice model**. The previously completed benchmark and dataset readiness audit can still be rerun independently.
-2. Click **Create my English + Hungarian voice models automatically**. This is the only action needed to start the end-to-end personal-voice pipeline.
-3. The app automatically prepares any missing local runtimes, checks all manifest recordings with offline Whisper, and writes an audit report. It does not ask for per-file approvals.
-4. If at least 10 recordings pass the automated quality/transcript gate in each language, the app creates the local 16 kHz training copies, prepares the discriminator checkpoints, then trains English and Hungarian in separate bounded CPU runs.
-5. The app exports a model only after at least 10 optimizer steps, a finite-loss check and successful local inference loading. It then generates held-out samples and checks them with offline Whisper.
-6. Open the **local results folder** to inspect `automatic-run-report.json`, `dataset-audit.json`, per-language reports, WAV samples and exported model folders.
+The OpenMOSS HTTP server binds exclusively to 127.0.0.1. Whisper runs offline after its public model files are prepared. The MMS-VITS base benchmark is also offline after its checkpoint downloads. No recordings are sent to a remote service.
 
-A successful generic base-model benchmark does not prove that personal-voice training will be fast or successful. The current source set has 22 English and 25 Hungarian recordings, below the public guide's example range of roughly 80–150 recordings per language. The automated gate can exclude more if transcripts or signal quality do not pass. This is guidance, not a hard minimum.
+## Retired MOSS training cleanup
 
-The MMS model license is CC BY-NC 4.0. Use the checkpoints and any derived personal-voice models only for non-commercial purposes. A held-out Whisper check is an automated pronunciation/transcript screen, not proof of naturalness, emotion or speaker similarity; listen to the saved WAVs before treating a candidate as ready.
+The guarded cleanup removes only these dedicated local paths:
 
-nts
+- `%LOCALAPPDATA%\ContextVoiceReader\ModelRuntime\MOSS-VoiceTraining`
+- `%LOCALAPPDATA%\ContextVoiceReader\VoiceData\Training`
+
+It preserves source WAV recordings under `VoiceData\imports`, language manifests, generated speech and reports, Whisper-ASR, MOSS-TTS-Nano, the Q8 OpenMOSS inference runtime and the separate MMS-VITS runtime. Symlinks and junctions inside the dedicated cleanup roots are removed as link objects, not traversed. A read-only preview and explicit confirmation are required.
+
+## Requirements
 
 - Windows 10/11 x64.
 - .NET 8 SDK for development (not required for the self-contained published app).
@@ -97,14 +97,18 @@ Open the solution in Visual Studio 2022 with the .NET desktop development worklo
 
 A Windows GitHub Actions build runs on pushes and pull requests. Successful runs also publish a self-contained win-x64 app artifact. Open the repository's Actions tab, select the latest successful Windows build, and download the ContextVoiceReader-win-x64 artifact.
 
-## MMS-VITS evaluation workflow
+## MMS-VITS evaluation and personal-voice workflow
 
-1. Open **Voice model** and prepare the local CPU runtime and public English/Hungarian checkpoints.
-2. Run the English + Hungarian CPU baseline benchmark. It creates four WAV samples and a benchmark-report.json file with model load time, generation time, sample rate, generated duration and real-time factor (RTF).
-3. Listen to the generic base-model samples. RTF below 1.0 means generation was faster than real time; it does not measure voice similarity.
-4. Run the local dataset readiness analysis to inspect the 22 English / 25 Hungarian source recordings (or the current manifest counts). It records total duration, sample rates, approval counts and malformed/missing/duplicate entries.
+1. Open **Voice model**. The previously completed benchmark and dataset readiness audit can still be rerun independently.
+2. Click **Create my English + Hungarian voice models automatically**. This is the only action needed to start the end-to-end personal-voice pipeline.
+3. The app automatically prepares any missing local runtimes, checks all manifest recordings with offline Whisper, and writes an audit report. It does not ask for per-file approvals.
+4. If at least 10 recordings pass the automated quality/transcript gate in each language, the app creates the local 16 kHz training copies, prepares the discriminator checkpoints, then trains English and Hungarian in separate bounded CPU runs.
+5. The app exports a model only after at least 10 optimizer steps, a finite-loss check and successful local inference loading. It then generates held-out samples and checks them with offline Whisper.
+6. Open the **local results folder** to inspect `automatic-run-report.json`, `dataset-audit.json`, per-language reports, WAV samples and exported model folders.
 
-The model benchmark never uses the user's recordings. The dataset audit only reads them. No training occurs in this milestone.
+A successful generic base-model benchmark does not prove that personal-voice training will be fast or successful. The current source set has 22 English and 25 Hungarian recordings, below the public guide's example range of roughly 80–150 recordings per language. The automated gate can exclude more if transcripts or signal quality do not pass. This is guidance, not a hard minimum.
+
+The MMS model license is CC BY-NC 4.0. Use the checkpoints and any derived personal-voice models only for non-commercial purposes. A held-out Whisper check is an automated pronunciation/transcript screen, not proof of naturalness, emotion or speaker similarity; listen to the saved WAVs before treating a candidate as ready.
 
 ## Previous bilingual synthesis validation
 
