@@ -25,6 +25,25 @@ def test_cpu_dtype(dtype: torch.dtype) -> tuple[bool, str]:
         return False, f"{type(exc).__name__}: {exc}"
 
 
+def cpu_native_bf16_acceleration() -> dict[str, Any]:
+    cpu_api = getattr(torch, "cpu", None)
+    avx512_check = getattr(cpu_api, "_is_avx512_bf16_supported", None)
+    amx_check = getattr(cpu_api, "_is_amx_tile_supported", None)
+    avx512_bf16 = bool(avx512_check()) if callable(avx512_check) else False
+    amx_tile = bool(amx_check()) if callable(amx_check) else False
+    capability = "unknown"
+    backend = getattr(getattr(torch, "backends", None), "cpu", None)
+    capability_check = getattr(backend, "get_cpu_capability", None)
+    if callable(capability_check):
+        capability = str(capability_check())
+    return {
+        "cpu_capability": capability,
+        "avx512_bf16": avx512_bf16,
+        "amx_tile": amx_tile,
+        "supported": avx512_bf16 or amx_tile,
+    }
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description="Preflight MOSS v1.5 local CPU LoRA training.")
     parser.add_argument("--install-root", required=True)
@@ -43,6 +62,7 @@ def main() -> int:
 
     bf16_ok, bf16_detail = test_cpu_dtype(torch.bfloat16)
     fp16_ok, fp16_detail = test_cpu_dtype(torch.float16)
+    native_bf16 = cpu_native_bf16_acceleration()
 
     # The model is loaded once in BF16 with low_cpu_mem_usage. Allow a conservative
     # working margin for Python, adapter tensors, activations and Windows.
@@ -51,12 +71,14 @@ def main() -> int:
         minimum_available_gib is not None
         and available_gib >= minimum_available_gib
         and bf16_ok
+        and native_bf16["supported"]
     )
     result: dict[str, Any] = {
         "device": "cpu",
         "torch_version": torch.__version__,
         "cuda_available": torch.cuda.is_available(),
         "cpu_threads": cpu_count,
+        "cpu_native_bf16_acceleration": native_bf16,
         "ram_total_gib": round(total_gib, 2),
         "ram_available_gib": round(available_gib, 2),
         "base_model_gib": round(model_gib, 2) if model_gib is not None else None,
@@ -76,6 +98,14 @@ def main() -> int:
     if not bf16_ok:
         print("CPU BF16 forward/backward is not supported by this PyTorch build/CPU combination.", flush=True)
         return 3
+    if not native_bf16["supported"]:
+        print(
+            "This CPU has no native AVX-512 BF16 or AMX tile acceleration. "
+            "The 4B MOSS BF16 training workload falls back to very slow CPU kernels. "
+            "Training is blocked before loading the model; a successful tiny BF16 probe is not a performance test.",
+            flush=True,
+        )
+        return 5
     if not enough_memory:
         print(
             f"Not enough currently available RAM. Need approximately {minimum_available_gib:.1f} GiB available; "
