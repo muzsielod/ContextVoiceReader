@@ -8,6 +8,7 @@ public partial class MainWindow
     // Keep the retired MOSS service only for its narrowly scoped cleanup action.
     private readonly Services.MossVoiceTrainingService _voiceTraining = new();
     private readonly Services.MmsVitsService _mmsVits = new();
+    private readonly Services.MmsVitsPersonalVoiceService _mmsVitsPersonalVoice = new();
     private bool _voiceTrainingBusy;
 
     private void InitializeVoiceTraining()
@@ -19,6 +20,9 @@ public partial class MainWindow
             ? "Ready for an offline CPU baseline test. This is the generic base voice, not your personal voice."
             : "Prepare the two public MMS-VITS checkpoints to begin. No training is started by setup.";
         MmsVitsBenchmarkStatusText.Text = "No MMS-VITS CPU benchmark has been run yet.";
+        MmsVitsPersonalVoiceStatusText.Text = _mmsVitsPersonalVoice.IsPrepared
+            ? "The isolated CPU training environment is already installed. Start the automatic pipeline when ready."
+            : "One click will prepare the local tools, automatically screen recordings, train both languages and export any valid models.";
         MmsVitsOutputPathText.Text = _mmsVits.OutputRoot;
 
         MossLegacyCleanupStatusText.Text = _voiceTraining.HasCleanupTargets
@@ -50,6 +54,10 @@ public partial class MainWindow
             : "Prepare local CPU runtime + models";
         RunMmsVitsBenchmarkButton.IsEnabled = available && _mmsVits.IsPrepared;
         AnalyzeMmsVitsDatasetButton.IsEnabled = available;
+        CreatePersonalVoiceModelsButton.IsEnabled = available;
+        CreatePersonalVoiceModelsButton.Content = _mmsVitsPersonalVoice.IsRunning
+            ? "Creating local voice models..."
+            : "Create my English + Hungarian voice models automatically";
         MmsVitsOpenResultsButton.IsEnabled = !_voiceTrainingBusy;
         MossLegacyCleanupButton.IsEnabled = available && _voiceTraining.HasCleanupTargets;
 
@@ -159,6 +167,66 @@ public partial class MainWindow
         }
     }
 
+    private async void CreatePersonalVoiceModels_Click(object sender, RoutedEventArgs e)
+    {
+        if (_voiceTrainingBusy || _mmsVitsPersonalVoice.IsRunning)
+            return;
+
+        _voiceTrainingBusy = true;
+        MmsVitsLogText.Clear();
+        MmsVitsProgress.Visibility = Visibility.Visible;
+        MmsVitsProgress.IsIndeterminate = true;
+        MmsVitsPersonalVoiceStatusText.Text =
+            "Starting local automation: source-audio audit → 16 kHz copies → bounded English/Hungarian training → export and held-out speech check.";
+        MmsVitsStatusText.Text = "Creating your local English and Hungarian voice models...";
+        UpdateVoiceTrainingAvailability();
+
+        try
+        {
+            var result = await _mmsVitsPersonalVoice.CreateModelsAutomaticallyAsync(
+                _manifest,
+                _mmsVits,
+                _offlineSpeechRecognition,
+                AppendMmsVitsLog);
+
+            MmsVitsPersonalVoiceStatusText.Text = result.Summary;
+            MmsVitsStatusText.Text = result.Summary;
+            MmsVitsOutputPathText.Text = result.RunDirectory;
+            AppendMmsVitsLog("Complete local run report: " + result.ReportPath);
+            MessageBox.Show(
+                this,
+                result.Summary + "\n\nComplete report: " + result.ReportPath,
+                "Automatic MMS-VITS voice run finished",
+                MessageBoxButton.OK,
+                result.Languages.Any(item => item.Status == "trained-and-exported")
+                    ? MessageBoxImage.Information
+                    : MessageBoxImage.Warning);
+        }
+        catch (Exception ex)
+        {
+            MmsVitsPersonalVoiceStatusText.Text =
+                "The automatic pipeline stopped safely. No original recordings were modified or uploaded. " + ex.Message;
+            MmsVitsStatusText.Text = MmsVitsPersonalVoiceStatusText.Text;
+            AppendMmsVitsLog(ex.ToString());
+            if (!string.IsNullOrWhiteSpace(_mmsVitsPersonalVoice.LastRunDirectory))
+                MmsVitsOutputPathText.Text = _mmsVitsPersonalVoice.LastRunDirectory;
+            MessageBox.Show(
+                this,
+                "The automated local voice-model run could not complete.\n\n" + ex.Message +
+                "\n\nYour original recordings and the generic base checkpoints were not changed.",
+                "MMS-VITS personal voice run stopped",
+                MessageBoxButton.OK,
+                MessageBoxImage.Warning);
+        }
+        finally
+        {
+            _voiceTrainingBusy = false;
+            MmsVitsProgress.IsIndeterminate = false;
+            MmsVitsProgress.Visibility = Visibility.Collapsed;
+            UpdateVoiceTrainingAvailability();
+        }
+    }
+
     private async void AnalyzeMmsVitsDataset_Click(object sender, RoutedEventArgs e)
     {
         if (_voiceTrainingBusy) return;
@@ -200,7 +268,16 @@ public partial class MainWindow
     {
         try
         {
-            _mmsVits.OpenResultsFolder();
+            var folder = Directory.Exists(_mmsVitsPersonalVoice.LastRunDirectory)
+                ? _mmsVitsPersonalVoice.LastRunDirectory
+                : _mmsVits.LastResultsDirectory;
+            if (string.IsNullOrWhiteSpace(folder) || !Directory.Exists(folder))
+                folder = _mmsVits.OutputRoot;
+            Directory.CreateDirectory(folder);
+            System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo("explorer.exe", folder)
+            {
+                UseShellExecute = true
+            });
         }
         catch (Exception ex)
         {
