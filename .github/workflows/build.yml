@@ -22,7 +22,8 @@ jobs:
             "src/ContextVoiceReader/tools/Setup-OpenMossLocalV15.ps1",
             "src/ContextVoiceReader/tools/Setup-MossV15Training.ps1",
             "src/ContextVoiceReader/tools/Cleanup-MossV15Training.ps1",
-            "src/ContextVoiceReader/tools/Setup-MmsVits.ps1"
+            "src/ContextVoiceReader/tools/Setup-MmsVits.ps1",
+            "src/ContextVoiceReader/tools/Setup-MmsVitsTraining.ps1"
           )
           foreach ($script in $scripts) {
             $tokens = $null
@@ -50,6 +51,20 @@ jobs:
           python -m py_compile src/ContextVoiceReader/tools/Train-MossV15-LoRA.py
           python -m py_compile src/ContextVoiceReader/tools/Prepare-MmsVitsModels.py
           python -m py_compile src/ContextVoiceReader/tools/Benchmark-MmsVits.py
+          python -m py_compile src/ContextVoiceReader/tools/mms_vits_training/Prepare-MmsVitsTrainingCheckpoints.py
+          python -m py_compile src/ContextVoiceReader/tools/mms_vits_training/Audit-MmsVitsDataset.py
+          python -m py_compile src/ContextVoiceReader/tools/mms_vits_training/Prepare-MmsVitsTrainingData.py
+          python -m py_compile src/ContextVoiceReader/tools/mms_vits_training/Train-MmsVitsPersonalVoice.py
+          python -m py_compile src/ContextVoiceReader/tools/mms_vits_training/run_vits_finetuning.py
+          python -m py_compile src/ContextVoiceReader/tools/mms_vits_training/convert_original_discriminator_checkpoint.py
+          python -m py_compile src/ContextVoiceReader/tools/mms_vits_training/utils/__init__.py
+          python -m py_compile src/ContextVoiceReader/tools/mms_vits_training/utils/configuration_vits.py
+          python -m py_compile src/ContextVoiceReader/tools/mms_vits_training/utils/feature_extraction_vits.py
+          python -m py_compile src/ContextVoiceReader/tools/mms_vits_training/utils/modeling_vits_training.py
+          python -m py_compile src/ContextVoiceReader/tools/mms_vits_training/utils/plot.py
+          python -m py_compile src/ContextVoiceReader/tools/mms_vits_training/utils/romanize.py
+          python -m py_compile src/ContextVoiceReader/tools/mms_vits_training/monotonic_align/__init__.py
+          python src/ContextVoiceReader/tools/mms_vits_training/Test-MmsVitsAutomation.py
       - name: Verify MMS-VITS benchmark imports
         shell: pwsh
         run: |
