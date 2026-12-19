@@ -83,6 +83,16 @@ public sealed class MmsVitsPersonalVoiceService
 
         var languageResults = new List<MmsPersonalLanguageResult>();
         var reportPath = Path.Combine(runDirectory, "automatic-run-report.json");
+        var runLogPath = Path.Combine(runDirectory, "run.log");
+        var originalReportLine = reportLine;
+        var logSync = new object();
+        void PersistLogLine(string message)
+        {
+            originalReportLine?.Invoke(message);
+            lock (logSync)
+                File.AppendAllText(runLogPath, $"[{DateTime.UtcNow:O}] {message}{Environment.NewLine}", new UTF8Encoding(false));
+        }
+        reportLine = PersistLogLine;
         var trainingDataReady = false;
         var heldOutEvaluationPassed = false;
         var auditReportPath = Path.Combine(runDirectory, "dataset-audit.json");
@@ -121,7 +131,7 @@ public sealed class MmsVitsPersonalVoiceService
 
             stage = "Auditing local recordings";
             var auditInputPath = Path.Combine(runDirectory, "dataset-audit-input.json");
-            var auditInput = await BuildAuditInputAsync(manifest, auditInputPath, reportLine, cancellationToken);
+            await BuildAuditInputAsync(manifest, auditInputPath, reportLine, cancellationToken);
 
             var auditScript = Path.Combine(TrainerDirectory, "Audit-MmsVitsDataset.py");
             EnsureFile(auditScript, "The automatic MMS-VITS dataset audit script is missing.");
@@ -137,7 +147,7 @@ public sealed class MmsVitsPersonalVoiceService
             reportLine?.Invoke("Checking all 47 local recordings with Whisper: exact prompt match, language detection, audio level, clipping, silence and duration.");
             var auditExitCode = await RunProcessAsync(
                 auditStart, reportLine, "Automatic dataset quality screening failed.",
-                timeout: TimeSpan.FromMinutes(45), cancellationToken, allowedExitCodes: [0, 3]);
+                timeout: TimeSpan.FromMinutes(45), cancellationToken: cancellationToken, allowedExitCodes: [0, 3]);
 
             if (!File.Exists(auditReportPath))
                 throw new InvalidOperationException("The local dataset audit ended without producing its JSON report.");
@@ -185,7 +195,7 @@ public sealed class MmsVitsPersonalVoiceService
                 setup.Environment["DO_NOT_TRACK"] = "1";
                 reportLine?.Invoke("Installing a separate CPU-only PyTorch training environment. The working inference environment will not be changed.");
                 await RunProcessAsync(setup, reportLine, "MMS-VITS training runtime setup failed.",
-                    timeout: TimeSpan.FromMinutes(45), cancellationToken);
+                    timeout: TimeSpan.FromMinutes(45), cancellationToken: cancellationToken);
             }
             else
             {
@@ -221,7 +231,7 @@ public sealed class MmsVitsPersonalVoiceService
             reportLine?.Invoke("Creating deterministic 16 kHz mono training and held-out copies. The original 44.1 kHz recordings are read-only.");
             await RunProcessAsync(dataStart, reportLine,
                 "MMS-VITS private training-data preparation failed.",
-                timeout: TimeSpan.FromMinutes(20), cancellationToken);
+                timeout: TimeSpan.FromMinutes(20), cancellationToken: cancellationToken);
 
             stage = "Fine-tuning English and Hungarian voice models";
             foreach (var language in new[] { "en", "hu" })
@@ -252,7 +262,7 @@ public sealed class MmsVitsPersonalVoiceService
 
                     await RunProcessAsync(trainingStart, reportLine,
                         $"{language.ToUpperInvariant()} MMS-VITS training or export failed.",
-                        timeout: TimeSpan.FromMinutes(15), cancellationToken);
+                        timeout: TimeSpan.FromMinutes(15), cancellationToken: cancellationToken);
 
                     if (!File.Exists(languageReportPath))
                         throw new InvalidOperationException(
@@ -318,7 +328,7 @@ public sealed class MmsVitsPersonalVoiceService
                 var evalExit = await RunProcessAsync(
                     evalStart, reportLine,
                     "Held-out speech evaluation process failed.",
-                    timeout: TimeSpan.FromMinutes(15), cancellationToken, allowedExitCodes: [0, 3]);
+                    timeout: TimeSpan.FromMinutes(15), cancellationToken: cancellationToken, allowedExitCodes: [0, 3]);
 
                 if (File.Exists(validationReportPath))
                 {
@@ -457,8 +467,6 @@ public sealed class MmsVitsPersonalVoiceService
         string runDirectory,
         CancellationToken cancellationToken)
     {
-        var datasetManifestPath = Path.Combine(trainingDatasetDirectory, "training-dataset.json");
-        using var document = JsonDocument.Parse(await File.ReadAllTextAsync(datasetManifestPath, cancellationToken));
         var items = new List<object>();
 
         foreach (var language in new[] { "en", "hu" })
