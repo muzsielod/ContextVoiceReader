@@ -428,25 +428,25 @@
             <TabItem Header="Voice training">
                 <ScrollViewer VerticalScrollBarVisibility="Auto">
                     <StackPanel Margin="24" MaxWidth="940" HorizontalAlignment="Left">
-                        <TextBlock Text="Personal bilingual voice training — experimental"
+                        <TextBlock Text="Voice training — compact bilingual model evaluation"
                                    FontSize="22" FontWeight="SemiBold"/>
                         <TextBlock Margin="0,6,0,14" TextWrapping="Wrap"
-                                   Text="This component trains a local LoRA adapter on top of the original MOSS-TTS-Local-Transformer v1.5 model. Training examples contain your recording, its transcript and its language tag; no reference recording is included in the synthesis prompt used for training. The objective is a reusable personalized English/Hungarian voice adapter."/>
+                                   Text="The earlier MOSS v1.5 training attempt is retired on this PC: its 4B BF16 model took over an hour per CPU step and then produced a non-finite loss. The smaller candidate being evaluated is MMS-VITS: separate English and Hungarian single-speaker models, each about 145 MB. CPU training throughput must be measured before a trainer is enabled."/>
                         <Border Background="#FFF6E5" BorderBrush="#E7C77B" BorderThickness="1"
                                 CornerRadius="8" Padding="14" Margin="0,0,0,14">
                             <StackPanel>
-                                <TextBlock Text="Important: separate training assets and hardware limits"
+                                <TextBlock Text="Replacement candidate and existing disk usage"
                                            FontWeight="SemiBold"/>
                                 <TextBlock Margin="0,5,0,0" TextWrapping="Wrap"
-                                           Text="The training environment downloads approximately 17.6 GB of additional public model files: the 9.12 GB BF16 MOSS v1.5 training checkpoint and the 8.5 GB MOSS Audio Tokenizer v2. These are separate from the existing 9.1 GB Q8 inference model. Windows needs sufficient free disk space and currently available RAM."/>
+                                           Text="The replacement MMS-VITS candidate is much smaller (about 145 MB per language checkpoint), but its fine-tuning recipe recommends GPU acceleration and a larger recording set. No MMS model files are downloaded by this cleanup build."/>
                                 <TextBlock Margin="0,5,0,0" TextWrapping="Wrap"
-                                           Text="Training is CPU-only and experimental. A preflight checks RAM and CPU BF16 forward/backward support before the base model is loaded. More time can reduce speed pressure, but cannot compensate for insufficient RAM."/>
+                                           Text="The public MMS models are licensed CC BY-NC 4.0. The proposed setup will remain local. The current 22 English and 25 Hungarian samples are below the upstream recipe's 80–150 sample guidance, so quality is not assured."/>
                                 <TextBlock Margin="0,5,0,0" TextWrapping="Wrap"
-                                           Text="The result is a PEFT LoRA adapter plus resumable optimizer checkpoints. The existing OpenMOSS GGUF inference engine does not load this adapter directly; merging/exporting it and connecting it to no-reference inference is a subsequent milestone."/>
+                                           Text="This build disables the failed MOSS training actions. Use the cleanup control below to remove only MOSS training files; it leaves the existing Q8 inference model, Nano runtime, Whisper and original WAV recordings intact."/>
                             </StackPanel>
                         </Border>
 
-                        <TextBlock Text="1. Prepare the separate training runtime"
+                        <TextBlock Text="1. Retired MOSS training runtime"
                                    FontSize="18" FontWeight="SemiBold" Margin="0,2,0,6"/>
                         <TextBlock x:Name="VoiceTrainingRuntimeStatusText" Margin="0,0,0,8"
                                    TextWrapping="Wrap"
@@ -463,7 +463,7 @@
                         </WrapPanel>
 
                         <Separator Margin="0,10,0,14"/>
-                        <TextBlock Text="2. Prepare the bilingual audio-code dataset"
+                        <TextBlock Text="2. Retired MOSS audio-code dataset"
                                    FontSize="18" FontWeight="SemiBold"/>
                         <TextBlock Margin="0,4,0,8" TextWrapping="Wrap"
                                    Text="The app reads the indexed original WAVs and matches each one to its English or Hungarian prompt text. The tokenizer converts each WAV to MOSS audio codes one file at a time. The split is grouped by prompt ID, so another take of the same prompt cannot leak into both training and validation."/>
@@ -476,7 +476,7 @@
                                 FontWeight="SemiBold" Background="#DCEBFA"/>
 
                         <Separator Margin="0,16,0,14"/>
-                        <TextBlock Text="3. Run or resume LoRA training"
+                        <TextBlock Text="3. Retired MOSS LoRA training"
                                    FontSize="18" FontWeight="SemiBold"/>
                         <Grid Margin="0,8,0,8">
                             <Grid.ColumnDefinitions>
@@ -503,6 +503,11 @@
                             <Button x:Name="VoiceTrainingOpenFolderButton"
                                     Content="Open local training folder"
                                     Click="OpenVoiceTrainingFolder_Click"/>
+                            <Button x:Name="VoiceTrainingCleanupButton"
+                                    Content="Clean up MOSS training files"
+                                    Click="CleanupMossTrainingFiles_Click"
+                                    IsEnabled="False" FontWeight="SemiBold"
+                                    Background="#F8DFD8"/>
                             <ProgressBar x:Name="VoiceTrainingProgress" Width="140" Height="16"
                                          Margin="10,9,0,0" IsIndeterminate="False"
                                          Visibility="Collapsed"/>
@@ -520,12 +525,12 @@
                         <Border Background="#EEF5FB" BorderBrush="#C8D9E8" BorderThickness="1"
                                 CornerRadius="6" Padding="12" Margin="0,0,0,10">
                             <StackPanel>
-                                <TextBlock Text="What this experimental milestone does and does not do"
+                                <TextBlock Text="What the replacement evaluation will test"
                                            FontWeight="SemiBold"/>
                                 <TextBlock Margin="0,5,0,0" TextWrapping="Wrap"
-                                           Text="It creates a prompt-free supervised training dataset and trains adapters on selected linear layers in both MOSS transformer stacks. The original BF16 model remains frozen. Adapter weights, training metadata and optimizer state are saved locally so a run can resume after the app closes."/>
+                                           Text="The proposed MMS-VITS path uses two small language-specific VITS checkpoints. It should produce a persistent single-speaker model without supplying a reference WAV to every synthesis request, once training and reader integration are proven."/>
                                 <TextBlock Margin="0,5,0,0" TextWrapping="Wrap"
-                                           Text="This first component does not yet merge the adapter into a standalone model, convert it to GGUF, or activate it in the existing Reader/inference runtime. Voice quality and the ability to generalize beyond the training sentences must be evaluated after training and inference integration."/>
+                                           Text="CPU training speed and quality on the existing recordings remain unverified. The next step is a short local feasibility benchmark before any model is downloaded or any long training job is started."/>
                             </StackPanel>
                         </Border>
                     </StackPanel>
@@ -540,7 +545,7 @@
             </TabItem>
         </TabControl>
         <Border DockPanel.Dock="Bottom" Background="#EEF2F6" Padding="10,6">
-            <TextBlock Text="Milestone 0.7 • Local-first • CPU inference/training • No voice-data uploads" Foreground="#526273"/>
+            <TextBlock Text="Local-first • Private voice data stays on this PC • Training model under evaluation" Foreground="#526273"/>
         </Border>
     </DockPanel>
 </Window>
