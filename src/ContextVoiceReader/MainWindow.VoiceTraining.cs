@@ -127,7 +127,7 @@ public partial class MainWindow
         _voiceTrainingBusy = true;
         VoiceTrainingProgress.Visibility = Visibility.Visible;
         VoiceTrainingProgress.IsIndeterminate = true;
-        VoiceTrainingStatusText.Text = "Removing only the approved MOSS training targets...";
+        VoiceTrainingStatusText.Text = "Removing the retired MOSS training runtime and all contents of its dedicated training workspace...";
         UpdateVoiceTrainingAvailability();
 
         var completed = false;
@@ -159,8 +159,8 @@ public partial class MainWindow
 
         if (completed)
         {
-            VoiceTrainingRuntimeStatusText.Text = "The failed MOSS training runtime and its pinned training assets have been removed.";
-            VoiceTrainingDatasetStatusText.Text = "The generated MOSS audio-code dataset and failed training run files have been removed. Original WAV files remain.";
+            VoiceTrainingRuntimeStatusText.Text = "The failed MOSS training runtime and all retired training workspace files have been removed.";
+            VoiceTrainingDatasetStatusText.Text = "The entire retired VoiceData\\\\Training workspace and MOSS training runtime have been removed. Original WAV files remain.";
             VoiceTrainingStatusText.Text = "Cleanup completed. Your source recordings, MOSS Q8 inference runtime, MOSS-TTS-Nano and Whisper-ASR were preserved.";
             MessageBox.Show(
                 this,
