@@ -429,6 +429,7 @@ public partial class MainWindow : Window
 
     private async void GenerateSpeech_Click(object sender, RoutedEventArgs e)
     {
+        if (_completeValidationRunning) return;
         if (!_localModel.IsPrepared)
         {
             MessageBox.Show(this, "Prepare the local model first.", "Local model not ready",
@@ -539,7 +540,7 @@ public partial class MainWindow : Window
 
     private async void StartBatch_Click(object sender, RoutedEventArgs e)
     {
-        if (_batchRunning) return;
+        if (_batchRunning || _completeValidationRunning) return;
         if (!_localModel.IsPrepared)
         {
             MessageBox.Show(this, "Prepare the local model first.", "Local model not ready",
@@ -644,6 +645,7 @@ public partial class MainWindow : Window
         BatchRecordingsGrid.IsEnabled = enabled;
         AnalyzeGeneratedAudioButton.IsEnabled = enabled;
         UpdateSpeechRecognitionAvailability();
+        UpdateCompleteVoiceValidationAvailability();
     }
 
     private void OpenBatchFolder_Click(object sender, RoutedEventArgs e)
