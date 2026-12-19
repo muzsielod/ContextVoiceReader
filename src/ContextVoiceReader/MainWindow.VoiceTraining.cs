@@ -37,26 +37,25 @@ public partial class MainWindow
         var externalBusy = _mossV15Preparing || _completeValidationRunning ||
                           _batchRunning || _speechRecognitionPreparing || _speechRecognitionRunning;
         var available = !_voiceTrainingBusy && !externalBusy;
-        var runtimeReady = _voiceTraining.IsRuntimePrepared;
-        var datasetReady = _voiceTraining.IsDatasetPrepared;
-
-        VoiceTrainingPrepareRuntimeButton.IsEnabled = available && !runtimeReady;
-        VoiceTrainingPrepareRuntimeButton.Content = runtimeReady
-            ? "Training runtime prepared"
-            : "Prepare training runtime + model assets";
-        VoiceTrainingPrepareDatasetButton.IsEnabled = available && runtimeReady;
-        VoiceTrainingPreflightButton.IsEnabled = available && runtimeReady;
-        VoiceTrainingRunButton.IsEnabled = available && runtimeReady && datasetReady;
+        // The 4B MOSS BF16 trainer is retired on this AVX2-only CPU. Keep its
+        // controls disabled so this build cannot reinstall the failed 17.6 GB
+        // training assets or accidentally launch another unusably slow run.
+        VoiceTrainingPrepareRuntimeButton.IsEnabled = false;
+        VoiceTrainingPrepareDatasetButton.IsEnabled = false;
+        VoiceTrainingPreflightButton.IsEnabled = false;
+        VoiceTrainingRunButton.IsEnabled = false;
         VoiceTrainingStopButton.IsEnabled = _voiceTraining.CanRequestStop;
         VoiceTrainingOpenFolderButton.IsEnabled = true;
+        VoiceTrainingCleanupButton.IsEnabled = available && _voiceTraining.HasCleanupTargets;
 
-        VoiceTrainingRuntimeStatusText.Text = runtimeReady
-            ? "Training runtime and both pinned MOSS v1.5 public model snapshots are present."
-            : "Not prepared. First setup downloads approximately 17.6 GB of public model weights and installs a separate CPU-only Python environment.";
-        VoiceTrainingDatasetStatusText.Text = datasetReady
-            ? "Prepared bilingual audio-code dataset found. Increasing the target step count resumes the existing adapter checkpoint."
-            : "No prepared dataset found. Preparing it reads indexed WAVs locally and stores audio codes under VoiceData\\Training.";
-        VoiceTrainingStatusText.Text = _voiceTraining.GetStatusText();
+        VoiceTrainingRuntimeStatusText.Text =
+            "MOSS v1.5 CPU training is retired on this processor. The separate Q8 inference engine is not affected.";
+        VoiceTrainingDatasetStatusText.Text =
+            _voiceTraining.HasCleanupTargets
+                ? "MOSS training-only files are present and can be removed below."
+                : "No MOSS-only training data is present.";
+        VoiceTrainingStatusText.Text =
+            "No further MOSS training will be started on this PC. Use the cleanup action to reclaim the training-only disk space.";
 
         var synthesisAvailable = !_voiceTrainingBusy && !_completeValidationRunning &&
                                  !_batchRunning && !_mossV15Preparing &&
@@ -67,6 +66,74 @@ public partial class MainWindow
 
         UpdateSpeechRecognitionAvailability();
         UpdateCompleteVoiceValidationAvailability();
+    }
+
+    private async void CleanupMossTrainingFiles_Click(object sender, RoutedEventArgs e)
+    {
+        if (_voiceTrainingBusy || _voiceTraining.IsBusy || !_voiceTraining.HasCleanupTargets)
+            return;
+
+        var confirmation = MessageBox.Show(
+            this,
+            "This permanently removes only the failed MOSS v1.5 training installation and its generated training files:\n\n" +
+            "• The separate MOSS-VoiceTraining Python/uv environment, downloaded BF16 base model, audio tokenizer, Hugging Face cache and package cache.\n" +
+            "• The MOSS audio-code dataset under VoiceData\\Training\\Datasets\\Dataset-Current.\n" +
+            "• The failed MOSS LoRA run/checkpoints under VoiceData\\Training\\Runs\\PersonalVoice-LoRA.\n" +
+            "• The active MOSS training-dataset marker.\n\n" +
+            "It does NOT remove your 47 original WAV recordings, recording manifests, generated speech, Whisper-ASR, MOSS-TTS-Nano or the separate Q8 OpenMOSS inference model. Other files under VoiceData are left alone.\n\n" +
+            "The cleanup script first checks the exact allow-listed paths and reports the reclaimed size. Continue?",
+            "Clean up failed MOSS training files",
+            MessageBoxButton.YesNo,
+            MessageBoxImage.Warning);
+        if (confirmation != MessageBoxResult.Yes)
+            return;
+
+        _voiceTrainingBusy = true;
+        VoiceTrainingLogText.Clear();
+        VoiceTrainingProgress.Visibility = Visibility.Visible;
+        VoiceTrainingProgress.IsIndeterminate = true;
+        VoiceTrainingStatusText.Text = "Removing only the retired MOSS training runtime, audio-code dataset and failed checkpoints...";
+        UpdateVoiceTrainingAvailability();
+
+        var completed = false;
+        try
+        {
+            await _voiceTraining.CleanupTrainingArtifactsAsync(AppendVoiceTrainingLog);
+            completed = true;
+            AppendVoiceTrainingLog("Cleanup completed. Original recordings and the separate inference/ASR runtimes were preserved.");
+        }
+        catch (Exception ex)
+        {
+            VoiceTrainingStatusText.Text = "The cleanup did not complete. Check the log; original recordings and other runtimes were not targeted. " + ex.Message;
+            AppendVoiceTrainingLog(ex.ToString());
+            MessageBox.Show(
+                this,
+                "MOSS training cleanup did not complete.\n\n" + ex.Message +
+                "\n\nNo original WAV recordings, Whisper, MOSS-TTS-Nano or the Q8 inference model were included in the cleanup targets.",
+                "Cleanup failed",
+                MessageBoxButton.OK,
+                MessageBoxImage.Warning);
+        }
+        finally
+        {
+            _voiceTrainingBusy = false;
+            VoiceTrainingProgress.IsIndeterminate = false;
+            VoiceTrainingProgress.Visibility = Visibility.Collapsed;
+            UpdateVoiceTrainingAvailability();
+        }
+
+        if (completed)
+        {
+            VoiceTrainingRuntimeStatusText.Text = "The failed MOSS training runtime and its pinned training assets have been removed.";
+            VoiceTrainingDatasetStatusText.Text = "The generated MOSS audio-code dataset and failed training run files have been removed. Original WAV files remain.";
+            VoiceTrainingStatusText.Text = "Cleanup completed. Your source recordings, MOSS Q8 inference runtime, MOSS-TTS-Nano and Whisper-ASR were preserved.";
+            MessageBox.Show(
+                this,
+                "MOSS training cleanup completed.\n\nYour original WAV recordings and the separate inference, Nano and Whisper runtimes were preserved. The training-only disk space has been reclaimed.",
+                "Cleanup completed",
+                MessageBoxButton.OK,
+                MessageBoxImage.Information);
+        }
     }
 
     private async void PrepareVoiceTrainingRuntime_Click(object sender, RoutedEventArgs e)
