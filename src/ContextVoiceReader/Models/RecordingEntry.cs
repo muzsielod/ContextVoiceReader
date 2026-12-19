@@ -15,5 +15,5 @@ public sealed class RecordingEntry
     public double PeakDbfs { get; init; }
     public double ClippedSamplePercent { get; init; }
     public double EstimatedSilencePercent { get; init; }
-    public string ReviewStatus { get; set; } = "needs-human-review";
+    public string ReviewStatus { get; init; } = "needs-human-review";
 }
