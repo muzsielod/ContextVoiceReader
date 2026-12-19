@@ -21,6 +21,7 @@ $PythonInstallDirectory = Join-Path $InstallRoot "python"
 $VenvDirectory = Join-Path $InstallRoot "venv"
 $PythonExecutable = Join-Path $VenvDirectory "Scripts\python.exe"
 $ModelDirectory = Join-Path $InstallRoot "model"
+$PrivateRuntimeMarker = Join-Path $InstallRoot "whisper-private-python.json"
 
 New-Item -ItemType Directory -Force -Path $InstallRoot, $ToolsDirectory, $DownloadsDirectory | Out-Null
 
@@ -65,6 +66,13 @@ $env:HF_HUB_DISABLE_IMPLICIT_TOKEN = "1"
 $env:TOKENIZERS_PARALLELISM = "false"
 $env:HF_HUB_OFFLINE = "0"
 
+# Existing v0.5 Whisper environments used the Nano Python folder. Recreate only
+# the ASR virtual environment once so future Whisper use is independent of Nano.
+if (-not (Test-Path $PrivateRuntimeMarker) -and (Test-Path $VenvDirectory)) {
+    Write-Step "Migrating the existing Whisper environment to its own private Python runtime..."
+    Remove-Item -LiteralPath $VenvDirectory -Recurse -Force
+}
+
 if (-not (Test-Path $PythonExecutable)) {
     Write-Step "Installing an isolated private Python 3.12 runtime for Whisper..."
     Invoke-Checked $UvExecutable @("python", "install", "3.12") "Could not install private Python 3.12"
@@ -73,6 +81,20 @@ if (-not (Test-Path $PythonExecutable)) {
 
 if (-not (Test-Path $PythonExecutable)) {
     throw "The speech-recognition Python executable was not created."
+}
+
+if (-not (Test-Path $PrivateRuntimeMarker)) {
+    $PrivateMarker = @{
+        runtime = "Whisper-ASR private Python 3.12"
+        uvVersion = $UvVersion
+        uvSha256 = $UvSha256
+        createdUtc = [DateTime]::UtcNow.ToString("o")
+    } | ConvertTo-Json -Depth 3
+    [System.IO.File]::WriteAllText(
+        $PrivateRuntimeMarker,
+        $PrivateMarker,
+        [System.Text.UTF8Encoding]::new($false)
+    )
 }
 
 Write-Step "Installing faster-whisper 1.2.1 and CPU dependencies..."
