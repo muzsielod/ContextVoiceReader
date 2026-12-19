@@ -345,6 +345,11 @@ public sealed class CompleteVoiceValidationService
             !LanguageMatches(language ?? "", asr.GeneratedDetectedLanguage))
             return "FAIL";
 
+        if (!string.IsNullOrWhiteSpace(asr.ReferenceError) ||
+            !string.IsNullOrWhiteSpace(asr.ReferenceDetectedLanguage) &&
+            !LanguageMatches(language ?? "", asr.ReferenceDetectedLanguage))
+            return "REVIEW";
+
         if (generatedWer is > 50 || werDelta is > 35)
             return "FAIL";
 
