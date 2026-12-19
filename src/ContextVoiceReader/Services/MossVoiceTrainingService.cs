@@ -49,9 +49,7 @@ public sealed class MossVoiceTrainingService
 
     public bool HasCleanupTargets =>
         Directory.Exists(RuntimeRoot) ||
-        Directory.Exists(Path.Combine(TrainingRoot, "Datasets", "Dataset-Current")) ||
-        Directory.Exists(RunDirectory) ||
-        File.Exists(ActiveDatasetMarkerPath);
+        Directory.Exists(TrainingRoot);
 
     public bool CanRequestStop => _busy && !string.IsNullOrWhiteSpace(_activeStopFile);
 
