@@ -35,6 +35,7 @@ public partial class MainWindow : Window
     public MainWindow()
     {
         InitializeComponent();
+        InitializeGeneratedAudioQuality();
         // Keep the active prompt set synchronized with the visible language selection.
         LanguageBox.SelectionChanged += LanguageBox_SelectionChanged;
         SynthesisLanguageBox.SelectionChanged += SynthesisLanguageBox_SelectionChanged;
@@ -635,6 +636,7 @@ public partial class MainWindow : Window
         StartBatchButton.IsEnabled = enabled && _localModel.IsPrepared;
         GenerateSpeechButton.IsEnabled = enabled && _localModel.IsPrepared;
         BatchRecordingsGrid.IsEnabled = enabled;
+        AnalyzeGeneratedAudioButton.IsEnabled = enabled;
     }
 
     private void OpenBatchFolder_Click(object sender, RoutedEventArgs e)
