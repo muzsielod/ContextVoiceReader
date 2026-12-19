@@ -303,10 +303,11 @@ def main() -> int:
     output_path.parent.mkdir(parents=True, exist_ok=True)
     output_path.write_text(json.dumps(output, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
     log(f"Local automated dataset report saved: {output_path}")
-    log(
-        f"English candidates: {by_language['en']['included']}/{by_language['en']['total']}; "
-        f"Hungarian candidates: {by_language['hu']['included']}/{by_language['hu']['total']}."
+    counts = "; ".join(
+        f"{language.upper()} candidates: {by_language[language]['included']}/{by_language[language]['total']}"
+        for language in args.languages
     )
+    log(counts + ".")
     return 0 if output["trainingReady"] else 3
 
 
