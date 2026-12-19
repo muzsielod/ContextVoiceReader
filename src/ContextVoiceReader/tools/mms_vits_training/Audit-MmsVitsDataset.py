@@ -225,7 +225,10 @@ def main() -> int:
     parser.add_argument("--input-manifest", required=True, type=Path)
     parser.add_argument("--output-json", required=True, type=Path)
     parser.add_argument("--cpu-threads", type=int, default=8)
+    parser.add_argument("--minimum-candidates-per-language", type=int, default=10)
     args = parser.parse_args()
+    if args.minimum_candidates_per_language < 1:
+        raise ValueError("--minimum-candidates-per-language must be positive.")
 
     manifest = json.loads(args.input_manifest.read_text(encoding="utf-8"))
     items = manifest.get("items", [])
@@ -287,11 +290,11 @@ def main() -> int:
             "minLanguageProbability": 0.45,
             "maxWer": 0.35,
             "maxCer": 0.22,
-            "minimumCandidateCountPerLanguage": 10,
+            "minimumCandidateCountPerLanguage": args.minimum_candidates_per_language,
         },
         "languages": by_language,
         "items": results,
-        "trainingReady": all(by_language[language]["included"] >= 10 for language in ("en", "hu")),
+        "trainingReady": all(by_language[language]["included"] >= args.minimum_candidates_per_language for language in ("en", "hu")),
         "privacy": "Whisper ran locally. Original WAV files were read only and were not uploaded or modified.",
     }
     output_path = args.output_json.resolve()
