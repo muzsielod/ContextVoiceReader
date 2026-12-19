@@ -43,6 +43,7 @@ public partial class MainWindow : Window
             _manifest, _mossV15, _generatedAudioQuality, _offlineSpeechRecognition);
         InitializeCompleteVoiceValidation();
         InitializeVoiceTraining();
+        InitializeDatasetReview();
         // Keep the active prompt set synchronized with the visible language selection.
         LanguageBox.SelectionChanged += LanguageBox_SelectionChanged;
         SynthesisLanguageBox.SelectionChanged += SynthesisLanguageBox_SelectionChanged;
