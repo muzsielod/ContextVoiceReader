@@ -14,58 +14,70 @@ def transcribe_one(
     model: WhisperModel,
     audio_path: str,
     language: str,
-    cpu_threads: int,
 ) -> dict[str, Any]:
     path = Path(audio_path).expanduser().resolve()
     if not path.is_file():
         return {"error": f"Audio file not found: {path}"}
 
     started = time.perf_counter()
-    segments, info = model.transcribe(
-        str(path),
-        language=language,
-        task="transcribe",
-        beam_size=5,
-        temperature=0.0,
-        condition_on_previous_text=False,
-        vad_filter=False,
-        word_timestamps=False,
-        compression_ratio_threshold=2.4,
-        log_prob_threshold=-1.0,
-        no_speech_threshold=0.6,
-    )
+    try:
+        segments, info = model.transcribe(
+            str(path),
+            language=language,
+            task="transcribe",
+            beam_size=5,
+            temperature=0.0,
+            condition_on_previous_text=False,
+            vad_filter=False,
+            word_timestamps=False,
+            compression_ratio_threshold=2.4,
+            log_prob_threshold=-1.0,
+            no_speech_threshold=0.6,
+        )
 
-    collected = []
-    log_probabilities = []
-    no_speech_probabilities = []
-    for segment in segments:
-        text = (segment.text or "").strip()
-        if text:
-            collected.append(text)
-        if segment.avg_logprob is not None:
-            log_probabilities.append(float(segment.avg_logprob))
-        if segment.no_speech_prob is not None:
-            no_speech_probabilities.append(float(segment.no_speech_prob))
+        collected = []
+        log_probabilities = []
+        no_speech_probabilities = []
+        for segment in segments:
+            text = (segment.text or "").strip()
+            if text:
+                collected.append(text)
+            if segment.avg_logprob is not None:
+                log_probabilities.append(float(segment.avg_logprob))
+            if segment.no_speech_prob is not None:
+                no_speech_probabilities.append(float(segment.no_speech_prob))
 
-    transcript = " ".join(collected).strip()
-    elapsed = time.perf_counter() - started
+        transcript = " ".join(collected).strip()
+        elapsed = time.perf_counter() - started
 
-    return {
-        "transcript": transcript,
-        "detectedLanguage": getattr(info, "language", ""),
-        "languageProbability": float(getattr(info, "language_probability", 0.0) or 0.0),
-        "averageLogProbability": (
-            sum(log_probabilities) / len(log_probabilities) if log_probabilities else None
-        ),
-        "averageNoSpeechProbability": (
-            sum(no_speech_probabilities) / len(no_speech_probabilities)
-            if no_speech_probabilities
-            else None
-        ),
-        "segmentCount": len(collected),
-        "processingSeconds": elapsed,
-        "error": "",
-    }
+        return {
+            "transcript": transcript,
+            "detectedLanguage": getattr(info, "language", ""),
+            "languageProbability": float(getattr(info, "language_probability", 0.0) or 0.0),
+            "averageLogProbability": (
+                sum(log_probabilities) / len(log_probabilities) if log_probabilities else None
+            ),
+            "averageNoSpeechProbability": (
+                sum(no_speech_probabilities) / len(no_speech_probabilities)
+                if no_speech_probabilities
+                else None
+            ),
+            "segmentCount": len(collected),
+            "processingSeconds": elapsed,
+            "error": "",
+        }
+    except Exception as exc:
+        elapsed = time.perf_counter() - started
+        return {
+            "transcript": "",
+            "detectedLanguage": language,
+            "languageProbability": 0.0,
+            "averageLogProbability": None,
+            "averageNoSpeechProbability": None,
+            "segmentCount": 0,
+            "processingSeconds": elapsed,
+            "error": f"{type(exc).__name__}: {exc}",
+        }
 
 
 def main() -> int:
@@ -128,7 +140,6 @@ def main() -> int:
             model,
             str(item.get("referenceAudioPath", "")),
             language,
-            args.cpu_threads,
         )
 
         print(
