@@ -97,7 +97,7 @@ public sealed class OfflineSpeechRecognitionService
         if (pairs.Length == 0)
             throw new InvalidOperationException("No matched original/generated batch pairs are available. Run the generated-audio scan first.");
 
-        var runId = DateTime.Now.ToString("yyyyMMdd-HHmmss", CultureInfo.InvariantCulture);
+        var runId = DateTime.Now.ToString("yyyyMMdd-HHmmss-fff", CultureInfo.InvariantCulture);
         var reportDirectory = Path.Combine(OutputDirectory, "Whisper-" + runId);
         Directory.CreateDirectory(reportDirectory);
 
@@ -306,15 +306,20 @@ public sealed class OfflineSpeechRecognitionService
         var expectedWords = Normalize(expectedText).Split(' ', StringSplitOptions.RemoveEmptyEntries);
         var actualWords = Normalize(actualText).Split(' ', StringSplitOptions.RemoveEmptyEntries);
 
-        if (expectedWords.Length == 0 || actualWords.Length == 0)
+        if (expectedWords.Length == 0)
             return new TextMetrics(null, null);
+
+        // An empty hypothesis is a complete miss, not an unavailable score.
+        if (actualWords.Length == 0)
+            return new TextMetrics(100.0, 100.0);
 
         var wordDistance = CalculateEditMetrics(expectedWords, actualWords);
         var wordErrorRate = 100.0 * (wordDistance.Substitutions + wordDistance.Deletions + wordDistance.Insertions)
             / expectedWords.Length;
 
-        var expectedCharacters = string.Concat(expectedWords);
-        var actualCharacters = string.Concat(actualWords);
+        // CER is calculated over normalized characters including word spaces.
+        var expectedCharacters = Normalize(expectedText);
+        var actualCharacters = Normalize(actualText);
         var characterDistance = CalculateEditMetrics(
             expectedCharacters.Select(character => character.ToString()).ToArray(),
             actualCharacters.Select(character => character.ToString()).ToArray());
