@@ -37,8 +37,13 @@ public sealed class OfflineSpeechRecognitionService
     public string MossRuntimeRoot => Path.Combine(
         _localAppData, "ContextVoiceReader", "ModelRuntime", "MOSS-TTS-Nano");
 
+    public string PrivateUvExecutable => Path.Combine(RuntimeRoot, "tools", "uv", "uv.exe");
+    public string PrivatePythonDirectory => Path.Combine(RuntimeRoot, "python");
+
     public bool IsPrepared =>
         File.Exists(PythonExecutable) &&
+        File.Exists(PrivateUvExecutable) &&
+        Directory.Exists(PrivatePythonDirectory) &&
         File.Exists(Path.Combine(RuntimeRoot, "offline-whisper-install.json")) &&
         File.Exists(Path.Combine(ModelDirectory, "config.json")) &&
         File.Exists(Path.Combine(ModelDirectory, "model.bin")) &&

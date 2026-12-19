@@ -13,6 +13,8 @@ public partial class MainWindow : Window
     private readonly AudioRecordingService _recorder = new();
     private readonly DatasetManifestService _manifest = new();
     private readonly LocalModelService _localModel = new();
+    private readonly MossLocalV15Service _mossV15 = new();
+    private readonly CompleteVoiceValidationService _completeVoiceValidation;
     private readonly ModelSettingsService _modelSettings = new();
     private List<RecordingPrompt> _prompts = [];
     private int _promptIndex;
@@ -37,6 +39,9 @@ public partial class MainWindow : Window
         InitializeComponent();
         InitializeGeneratedAudioQuality();
         InitializeOfflineSpeechRecognition();
+        _completeVoiceValidation = new CompleteVoiceValidationService(
+            _manifest, _mossV15, _generatedAudioQuality, _offlineSpeechRecognition);
+        InitializeCompleteVoiceValidation();
         // Keep the active prompt set synchronized with the visible language selection.
         LanguageBox.SelectionChanged += LanguageBox_SelectionChanged;
         SynthesisLanguageBox.SelectionChanged += SynthesisLanguageBox_SelectionChanged;
@@ -424,6 +429,7 @@ public partial class MainWindow : Window
 
     private async void GenerateSpeech_Click(object sender, RoutedEventArgs e)
     {
+        if (_completeValidationRunning) return;
         if (!_localModel.IsPrepared)
         {
             MessageBox.Show(this, "Prepare the local model first.", "Local model not ready",
@@ -534,7 +540,7 @@ public partial class MainWindow : Window
 
     private async void StartBatch_Click(object sender, RoutedEventArgs e)
     {
-        if (_batchRunning) return;
+        if (_batchRunning || _completeValidationRunning) return;
         if (!_localModel.IsPrepared)
         {
             MessageBox.Show(this, "Prepare the local model first.", "Local model not ready",
@@ -639,6 +645,7 @@ public partial class MainWindow : Window
         BatchRecordingsGrid.IsEnabled = enabled;
         AnalyzeGeneratedAudioButton.IsEnabled = enabled;
         UpdateSpeechRecognitionAvailability();
+        UpdateCompleteVoiceValidationAvailability();
     }
 
     private void OpenBatchFolder_Click(object sender, RoutedEventArgs e)

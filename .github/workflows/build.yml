@@ -18,7 +18,8 @@ jobs:
         run: |
           $scripts = @(
             "src/ContextVoiceReader/tools/Setup-MossTtsNano.ps1",
-            "src/ContextVoiceReader/tools/Setup-OfflineWhisper.ps1"
+            "src/ContextVoiceReader/tools/Setup-OfflineWhisper.ps1",
+            "src/ContextVoiceReader/tools/Setup-OpenMossLocalV15.ps1"
           )
           foreach ($script in $scripts) {
             $tokens = $null
