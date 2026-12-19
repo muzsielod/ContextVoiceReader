@@ -43,8 +43,11 @@ function Download-Verified([string]$Url, [string]$Destination, [string]$Expected
             Write-Step "Verifying existing $Description..."
             $valid = (Get-Sha256 $Destination) -eq $ExpectedSha256
         }
-        if (-not $valid) {
+        if (-not $valid -and $info.Length -ge $MinimumBytes) {
             Remove-Item -LiteralPath $Destination -Force
+        }
+        elseif (-not $valid) {
+            Write-Step "An incomplete $Description exists; curl will resume it."
         }
     }
 
@@ -76,29 +79,27 @@ $EngineZip = Join-Path $DownloadsDirectory $EngineAsset
 Download-Verified $EngineUrl $EngineZip $EngineZipSha256 15000000 "OpenMOSS Windows inference runtime ($EngineVersion)"
 
 $ServerExecutable = Join-Path $EngineDirectory "moss-tts-server.exe"
+Write-Step "Extracting the verified Windows runtime and repairing any partial installation..."
+$ExtractDirectory = Join-Path $DownloadsDirectory "openmoss-extracted"
+if (Test-Path -LiteralPath $ExtractDirectory) {
+    Remove-Item -LiteralPath $ExtractDirectory -Recurse -Force
+}
+New-Item -ItemType Directory -Force -Path $ExtractDirectory, $EngineDirectory | Out-Null
+Expand-Archive -LiteralPath $EngineZip -DestinationPath $ExtractDirectory -Force
+$server = Get-ChildItem -LiteralPath $ExtractDirectory -Filter "moss-tts-server.exe" -File -Recurse |
+    Select-Object -First 1
+if ($null -eq $server) {
+    throw "The verified OpenMOSS release archive did not contain moss-tts-server.exe."
+}
+Copy-Item -LiteralPath $server.FullName -Destination $ServerExecutable -Force
+
+# The release places llama/ggml DLLs in a neighbouring bin directory.
+# Copy the bundled runtime DLLs next to the executable for deterministic loading.
+Get-ChildItem -LiteralPath $ExtractDirectory -Filter "*.dll" -File -Recurse |
+    ForEach-Object { Copy-Item -LiteralPath $_.FullName -Destination $EngineDirectory -Force }
+
 if (-not (Test-Path -LiteralPath $ServerExecutable)) {
-    Write-Step "Installing the verified Windows inference runtime..."
-    $ExtractDirectory = Join-Path $DownloadsDirectory "openmoss-extracted"
-    if (Test-Path -LiteralPath $ExtractDirectory) {
-        Remove-Item -LiteralPath $ExtractDirectory -Recurse -Force
-    }
-    New-Item -ItemType Directory -Force -Path $ExtractDirectory | Out-Null
-    Expand-Archive -LiteralPath $EngineZip -DestinationPath $ExtractDirectory -Force
-    $server = Get-ChildItem -LiteralPath $ExtractDirectory -Filter "moss-tts-server.exe" -File -Recurse |
-        Select-Object -First 1
-    if ($null -eq $server) {
-        throw "The verified OpenMOSS release archive did not contain moss-tts-server.exe."
-    }
-    Copy-Item -LiteralPath $server.FullName -Destination $ServerExecutable -Force
-
-    # The release places llama/ggml DLLs in a neighbouring bin directory.
-    # Copy the bundled runtime DLLs next to the executable for deterministic loading.
-    Get-ChildItem -LiteralPath $ExtractDirectory -Filter "*.dll" -File -Recurse |
-        ForEach-Object { Copy-Item -LiteralPath $_.FullName -Destination $EngineDirectory -Force }
-
-    if (-not (Test-Path -LiteralPath $ServerExecutable)) {
-        throw "OpenMOSS server installation did not produce the expected executable."
-    }
+    throw "OpenMOSS server installation did not produce the expected executable."
 }
 
 $ModelUrl = "https://huggingface.co/$ModelRepo/resolve/$ModelRevision/$ModelFile?download=true"
