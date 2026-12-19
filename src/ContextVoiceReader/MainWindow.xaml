@@ -538,9 +538,9 @@
             </TabItem>
             <TabItem Header="Project status">
                 <StackPanel Margin="24">
-                    <TextBlock Text="Milestone 0.7 — Experimental local bilingual voice training" FontSize="22" FontWeight="SemiBold"/>
-                    <TextBlock Margin="0,10,0,0" Text="Implemented: local WAV recording, guided bilingual prompts, local dataset manifest, audio quality screening, offline Whisper comparison, MOSS v1.5 synthesis validation and local A/B playback."/>
-                    <TextBlock Margin="0,10,0,0" Text="Experimental: separate CPU-first MOSS v1.5 LoRA training with local audio-code preparation, prompt-grouped train/validation split, resumable adapter and optimizer checkpoints, resource preflight and held-out loss probe. Still planned: adapter merge/export, no-reference inference integration, concept reader, forced alignment, phoneme-level pronunciation scoring, speaker-similarity analysis, contextual narration planner, EPUB/PDF parsing and audio export."/>
+                    <TextBlock Text="Milestone 0.7.1 — Smaller bilingual voice-model evaluation" FontSize="22" FontWeight="SemiBold"/>
+                    <TextBlock Margin="0,10,0,0" Text="Implemented: local WAV recording, guided bilingual prompts, local dataset manifest, audio quality screening, offline Whisper comparison, MOSS v1.5 synthesis validation and local A/B playback. The experimental 4B MOSS CPU training path is retired on this hardware."/>
+                    <TextBlock Margin="0,10,0,0" Text="Under evaluation: compact MMS-VITS English and Hungarian single-speaker models. Their CPU training speed and quality on the existing recordings are not yet validated. The current Voice training tab offers cleanup of only the failed MOSS training assets. Still planned: CPU benchmark, bilingual speaker adaptation, reference-free inference integration, concept reader, forced alignment, phoneme-level pronunciation scoring, speaker-similarity analysis, contextual narration planner, EPUB/PDF parsing and audio export."/>
                 </StackPanel>
             </TabItem>
         </TabControl>
