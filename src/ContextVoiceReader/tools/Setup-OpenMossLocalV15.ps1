@@ -102,8 +102,11 @@ if (-not (Test-Path -LiteralPath $ServerExecutable)) {
     throw "OpenMOSS server installation did not produce the expected executable."
 }
 
-$ModelUrl = "https://huggingface.co/$ModelRepo/resolve/$ModelRevision/$ModelFile?download=true"
-$ExtrasUrl = "https://huggingface.co/$ModelRepo/resolve/$ModelRevision/$ExtrasFile?download=true"
+# Use Hugging Face's canonical resolve URLs exactly as shown on each file page.
+# Keep the filename interpolation explicitly delimited and omit a redundant
+# download query parameter; both choices avoid URL parsing edge cases in PowerShell.
+$ModelUrl = "https://huggingface.co/$ModelRepo/resolve/$ModelRevision/${ModelFile}"
+$ExtrasUrl = "https://huggingface.co/$ModelRepo/resolve/$ModelRevision/${ExtrasFile}"
 $ModelPath = Join-Path $ModelsDirectory $ModelFile
 $ExtrasPath = Join-Path $ModelsDirectory $ExtrasFile
 
