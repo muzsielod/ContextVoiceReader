@@ -167,7 +167,7 @@ public sealed class CompleteVoiceValidationService
             var refCer = ParsePercent(asrItem?.ReferenceCerText);
             var genCer = ParsePercent(asrItem?.GeneratedCerText);
             double? werDelta = refWer.HasValue && genWer.HasValue ? genWer.Value - refWer.Value : null;
-            var speechRateRatio = referenceTiming is { EstimatedEstimatedWordsPerMinute: > 0 } &&
+            var speechRateRatio = referenceTiming is { EstimatedWordsPerMinute: > 0 } &&
                                   generatedTiming is { EstimatedWordsPerMinute: > 0 }
                 ? generatedTiming.EstimatedWordsPerMinute / referenceTiming.EstimatedWordsPerMinute
                 : 0;
