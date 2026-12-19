@@ -174,6 +174,77 @@ class MossNoReferenceDataset:
         }
 
 
+def cpu_native_bf16_acceleration() -> dict[str, Any]:
+    cpu_api = getattr(torch, "cpu", None)
+    avx512_check = getattr(cpu_api, "_is_avx512_bf16_supported", None)
+    amx_check = getattr(cpu_api, "_is_amx_tile_supported", None)
+    avx512_bf16 = bool(avx512_check()) if callable(avx512_check) else False
+    amx_tile = bool(amx_check()) if callable(amx_check) else False
+    capability = "unknown"
+    backend = getattr(getattr(torch, "backends", None), "cpu", None)
+    capability_check = getattr(backend, "get_cpu_capability", None)
+    if callable(capability_check):
+        capability = str(capability_check())
+    return {
+        "cpu_capability": capability,
+        "avx512_bf16": avx512_bf16,
+        "amx_tile": amx_tile,
+        "supported": avx512_bf16 or amx_tile,
+    }
+
+
+def cast_trainable_adapters_to_fp32(model) -> dict[str, int]:
+    counts: dict[str, int] = {}
+    for parameter in model.parameters():
+        if parameter.requires_grad:
+            parameter.data = parameter.data.to(dtype=torch.float32)
+            dtype_name = str(parameter.dtype)
+            counts[dtype_name] = counts.get(dtype_name, 0) + parameter.numel()
+    if not counts or set(counts) != {"torch.float32"}:
+        raise RuntimeError(f"LoRA adapters must remain FP32 for stable optimizer updates; observed {counts}.")
+    return counts
+
+
+def clip_gradients_fp32(parameters: list[torch.nn.Parameter], max_norm: float = 1.0) -> float:
+    squared_norm = 0.0
+    gradient_count = 0
+    for parameter in parameters:
+        gradient = parameter.grad
+        if gradient is None:
+            continue
+        if not bool(torch.isfinite(gradient).all().item()):
+            raise FloatingPointError("A LoRA gradient contains NaN or infinity before the optimizer update.")
+        squared_norm += float(torch.sum(gradient.detach().to(torch.float64).square()).item())
+        gradient_count += 1
+    if gradient_count == 0:
+        raise RuntimeError("No LoRA gradients were produced.")
+    total_norm = squared_norm ** 0.5
+    if not (total_norm >= 0.0 and total_norm < float("inf")):
+        raise FloatingPointError(f"LoRA gradient norm is non-finite: {total_norm}.")
+    scale = min(1.0, max_norm / (total_norm + 1e-12))
+    if scale < 1.0:
+        for parameter in parameters:
+            if parameter.grad is not None:
+                parameter.grad.mul_(scale)
+    return total_norm
+
+
+def first_non_finite_parameter(model) -> str | None:
+    for name, parameter in model.named_parameters():
+        if parameter.requires_grad and not bool(torch.isfinite(parameter.detach()).all().item()):
+            return name
+    return None
+
+
+def first_non_finite_optimizer_state(optimizer: torch.optim.Optimizer) -> str | None:
+    for parameter, state in optimizer.state.items():
+        for key, value in state.items():
+            if torch.is_tensor(value) and value.is_floating_point():
+                if not bool(torch.isfinite(value).all().item()):
+                    return f"optimizer_state[{key}] for parameter shape {tuple(parameter.shape)}"
+    return None
+
+
 def cpu_bfloat16_supported() -> bool:
     try:
         x = torch.randn(16, 16, dtype=torch.bfloat16, requires_grad=True)
@@ -185,6 +256,13 @@ def cpu_bfloat16_supported() -> bool:
 
 
 def preflight(model_directory: Path) -> tuple[torch.dtype, float, float]:
+    native_bf16 = cpu_native_bf16_acceleration()
+    if not native_bf16["supported"]:
+        raise RuntimeError(
+            "CPU training is not supported on this processor: no native AVX-512 BF16 or AMX tile acceleration "
+            f"(PyTorch capability: {native_bf16['cpu_capability']}). The BF16 matrix smoke test only proves "
+            "functional support and does not measure throughput. Training was stopped before loading the 4B model."
+        )
     model_file = model_directory / "model.safetensors"
     if not model_file.is_file():
         raise FileNotFoundError(f"Pinned MOSS training weights are missing: {model_file}")
@@ -461,6 +539,16 @@ def atomic_checkpoint(
         "saved_utc": __import__("datetime").datetime.now(__import__("datetime").timezone.utc).isoformat(),
     }
     atomic_json(run_directory / "latest.json", latest)
+
+    # Keep only the newest two complete checkpoints. This provides a recent
+    # rollback point without allowing per-step saving to fill the system drive.
+    completed = sorted(
+        (item for item in checkpoint_root.glob("step-[0-9][0-9]*") if item.is_dir() and not item.name.endswith(".tmp")),
+        key=lambda item: item.name,
+    )
+    for old_checkpoint in completed[:-2]:
+        if old_checkpoint != final_directory:
+            shutil.rmtree(old_checkpoint, ignore_errors=True)
     return final_directory
 
 
@@ -587,8 +675,10 @@ def main() -> int:
 
     setattr(model, "_context_voice_lora_config", config)
     trainable_parameters = [parameter for parameter in model.parameters() if parameter.requires_grad]
+    adapter_dtypes = cast_trainable_adapters_to_fp32(model)
     trainable_count, total_count = count_trainable(model)
     log(f"LoRA parameters: {trainable_count:,} trainable / {total_count:,} total ({100 * trainable_count / total_count:.5f}%).")
+    log("LoRA adapter dtype counts: " + ", ".join(f"{dtype}={count:,}" for dtype, count in sorted(adapter_dtypes.items())))
     log("Adapted modules: " + ", ".join(TARGET_MODULES))
     if not trainable_parameters:
         raise RuntimeError("No trainable adapter parameters were found.")
@@ -596,6 +686,8 @@ def main() -> int:
     optimizer = torch.optim.AdamW(
         trainable_parameters,
         lr=args.learning_rate,
+        betas=(0.9, 0.95),
+        eps=1e-4,
         weight_decay=0.0,
         foreach=False,
     )
@@ -609,6 +701,22 @@ def main() -> int:
     if resumed and global_step >= args.max_steps:
         log(f"Checkpoint already reached {global_step} steps. Increase --max-steps to continue.")
         return 0
+
+    if not resumed:
+        initial_checkpoint = atomic_checkpoint(
+            model,
+            optimizer,
+            run_directory,
+            global_step=0,
+            epoch=0,
+            next_offset=0,
+            last_loss=0.0,
+            rank=args.rank,
+            alpha=args.alpha,
+            learning_rate=args.learning_rate,
+            dataset_path=train_path,
+        )
+        log(f"Initial adapter checkpoint saved before training: {initial_checkpoint}")
 
     model.train()
     order: list[int] = []
@@ -629,8 +737,13 @@ def main() -> int:
             order = []
             continue
 
-        batch = train_data.collate([train_data[sample_indices[0]]])
+        sample = train_data[sample_indices[0]]
+        batch = train_data.collate([sample])
         next_offset += len(sample_indices)
+        log(
+            f"Starting step {global_step + 1}/{args.max_steps}: sample={sample['record_id']} "
+            f"sequence_tokens={int(batch['input_ids'].shape[1])}."
+        )
         batch = {
             key: value.to("cpu") if torch.is_tensor(value) else value
             for key, value in batch.items()
@@ -645,10 +758,27 @@ def main() -> int:
             labels=batch["labels"],
         )
         if not bool(torch.isfinite(loss.detach()).all().item()):
-            raise FloatingPointError(f"Non-finite training loss at step {global_step + 1}.")
+            raise FloatingPointError(
+                f"Non-finite training loss at step {global_step + 1} for sample {sample['record_id']} "
+                f"(sequence_tokens={int(batch['input_ids'].shape[1])}). No optimizer update was applied."
+            )
         loss.backward()
-        torch.nn.utils.clip_grad_norm_(trainable_parameters, 1.0)
+        gradient_norm = clip_gradients_fp32(trainable_parameters, 1.0)
         optimizer.step()
+
+        bad_parameter = first_non_finite_parameter(model)
+        if bad_parameter is not None:
+            raise FloatingPointError(
+                f"Optimizer step {global_step + 1} produced non-finite adapter weights at {bad_parameter}. "
+                "The previous complete checkpoint remains valid."
+            )
+        bad_optimizer_state = first_non_finite_optimizer_state(optimizer)
+        if bad_optimizer_state is not None:
+            raise FloatingPointError(
+                f"Optimizer step {global_step + 1} produced non-finite optimizer state: {bad_optimizer_state}. "
+                "The previous complete checkpoint remains valid."
+            )
+
         global_step += 1
         last_loss = float(loss.detach().float().item())
 
@@ -679,7 +809,7 @@ def main() -> int:
 
         log(
             f"step={global_step}/{args.max_steps} epoch={epoch + 1} "
-            f"loss={last_loss:.5f} step_time={step_seconds:.1f}s "
+            f"loss={last_loss:.5f} gradient_norm={gradient_norm:.4f} step_time={step_seconds:.1f}s "
             f"process_rss={process_rss_gib:.2f}GiB available_ram={available_after_gib:.2f}GiB"
         )
 
