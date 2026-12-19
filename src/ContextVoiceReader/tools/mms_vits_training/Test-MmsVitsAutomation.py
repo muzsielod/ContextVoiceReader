@@ -39,6 +39,12 @@ if "max_wall_time_seconds" not in trainer_source or "training_started_at" not in
     raise AssertionError("The trainer must enforce its local wall-time budget.")
 if "torch.isfinite(loss_disc)" not in trainer_source or "torch.isfinite(total_generator_loss)" not in trainer_source:
     raise AssertionError("The trainer must stop before saving non-finite losses.")
+if "discriminator_grad_norm" not in trainer_source or "generator_grad_norm" not in trainer_source:
+    raise AssertionError("The trainer must validate gradient norms before optimizer updates.")
+if trainer_source.index("torch.isfinite(loss_disc)") > trainer_source.index("disc_optimizer.step()"):
+    raise AssertionError("Discriminator loss must be checked before its optimizer update.")
+if trainer_source.index("torch.isfinite(total_generator_loss)") > trainer_source.index("gen_optimizer.step()"):
+    raise AssertionError("Generator loss must be checked before its optimizer update.")
 if "LOCAL_TRAIN_STEP" not in trainer_source:
     raise AssertionError("The trainer must emit structured optimizer-step logs.")
 
