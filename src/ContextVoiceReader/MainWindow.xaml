@@ -217,8 +217,10 @@
                             <Button x:Name="AnalyzeGeneratedAudioButton" Content="Analyze generated WAVs"
                                     Click="AnalyzeGeneratedAudio_Click" MinWidth="190" FontWeight="SemiBold"
                                     Background="#DCEBFA"/>
-                            <Button x:Name="OpenSelectedGeneratedAudioButton" Content="Open selected WAV"
+                            <Button x:Name="OpenSelectedGeneratedAudioButton" Content="Open generated WAV"
                                     Click="OpenSelectedGeneratedAudio_Click" IsEnabled="False"/>
+                            <Button x:Name="OpenSelectedReferenceAudioButton" Content="Open reference WAV"
+                                    Click="OpenSelectedReferenceAudio_Click" IsEnabled="False"/>
                             <Button Content="Open QA report folder" Click="OpenQualityReportFolder_Click"/>
                         </WrapPanel>
                         <TextBlock x:Name="GeneratedAudioQualityStatusText" Margin="4,2,4,4"
