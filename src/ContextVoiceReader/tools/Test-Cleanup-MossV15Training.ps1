@@ -37,11 +37,12 @@ try {
     if ($previewText -notmatch "1 reparse links") {
         throw ("Preview did not report the junction: " + $previewText)
     }
-    $jsonStart = $previewText.IndexOf("[")
+    $jsonMarker = [Environment]::NewLine + "["
+    $jsonStart = $previewText.LastIndexOf($jsonMarker)
     if ($jsonStart -lt 0) {
         throw ("Preview did not include its structured target report: " + $previewText)
     }
-    $previewJson = $previewText.Substring($jsonStart)
+    $previewJson = $previewText.Substring($jsonStart + [Environment]::NewLine.Length)
     $previewReport = @($previewJson | ConvertFrom-Json)
     $runtimeReport = $previewReport | Where-Object { $_.Path -eq $RuntimeRoot }
     if ($null -eq $runtimeReport -or $runtimeReport.ReparsePaths -notmatch [regex]::Escape($JunctionPath)) {
