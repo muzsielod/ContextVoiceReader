@@ -35,11 +35,11 @@ public partial class MainWindow
 
         PrepareOfflineSpeechRecognitionButton.IsEnabled =
             !_speechRecognitionPreparing && !_speechRecognitionRunning &&
-            !_batchRunning && !_completeValidationRunning && !_offlineSpeechRecognition.IsPrepared;
+            !_batchRunning && !_completeValidationRunning && !_voiceTrainingBusy && !_offlineSpeechRecognition.IsPrepared;
 
         RunOfflineSpeechRecognitionButton.IsEnabled =
             !_speechRecognitionPreparing && !_speechRecognitionRunning &&
-            !_batchRunning && !_completeValidationRunning && _offlineSpeechRecognition.IsPrepared && hasPairs;
+            !_batchRunning && !_completeValidationRunning && !_voiceTrainingBusy && _offlineSpeechRecognition.IsPrepared && hasPairs;
 
         PrepareOfflineSpeechRecognitionButton.Content = _offlineSpeechRecognition.IsPrepared
             ? "Offline recognizer prepared"
@@ -57,7 +57,7 @@ public partial class MainWindow
 
     private async void PrepareOfflineSpeechRecognition_Click(object sender, RoutedEventArgs e)
     {
-        if (_speechRecognitionPreparing || _speechRecognitionRunning || _batchRunning || _completeValidationRunning)
+        if (_speechRecognitionPreparing || _speechRecognitionRunning || _batchRunning || _completeValidationRunning || _voiceTrainingBusy)
             return;
 
         if (!_localModel.IsPrepared)
@@ -113,12 +113,13 @@ public partial class MainWindow
             OfflineAsrProgressBar.IsIndeterminate = false;
             OfflineAsrProgressBar.Visibility = Visibility.Collapsed;
             UpdateSpeechRecognitionAvailability();
+            UpdateVoiceTrainingAvailability();
         }
     }
 
     private async void RunOfflineSpeechRecognition_Click(object sender, RoutedEventArgs e)
     {
-        if (_speechRecognitionPreparing || _speechRecognitionRunning || _batchRunning || _completeValidationRunning)
+        if (_speechRecognitionPreparing || _speechRecognitionRunning || _batchRunning || _completeValidationRunning || _voiceTrainingBusy)
             return;
 
         if (!_offlineSpeechRecognition.IsPrepared)
@@ -204,6 +205,7 @@ public partial class MainWindow
             OfflineAsrProgressBar.IsIndeterminate = false;
             OfflineAsrProgressBar.Visibility = Visibility.Collapsed;
             UpdateSpeechRecognitionAvailability();
+            UpdateVoiceTrainingAvailability();
         }
     }
 
