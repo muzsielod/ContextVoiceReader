@@ -93,11 +93,6 @@ def convert_checkpoint(
     tokenizer.save_pretrained(pytorch_dump_folder_path)
     feature_extractor.save_pretrained(pytorch_dump_folder_path)
 
-    if repo_id:
-        print("Pushing to the hub...")
-        model.push_to_hub(repo_id)
-        tokenizer.push_to_hub(repo_id)
-        feature_extractor.push_to_hub(repo_id)
 
 
 if __name__ == "__main__":
