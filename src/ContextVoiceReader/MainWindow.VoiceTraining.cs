@@ -114,7 +114,7 @@ public partial class MainWindow
             this,
             "The following read-only preview identifies the exact cleanup targets and estimated reclaimable space:\n\n" +
             preview +
-            "\nOnly these MOSS training paths will be removed. Your 47 original WAV recordings, recording manifests, generated speech, Whisper-ASR, MOSS-TTS-Nano and the separate Q8 OpenMOSS inference model are not targets. Other files under VoiceData are left alone.\n\nProceed with permanent deletion?",
+            "\nThis removes the entire retired training workspace at:\n%LOCALAPPDATA%\\ContextVoiceReader\\VoiceData\\Training\nand its dedicated runtime/cache at:\n%LOCALAPPDATA%\\ContextVoiceReader\\ModelRuntime\\MOSS-VoiceTraining\n\nYour 47 original WAV recordings under VoiceData\\imports, their language manifests, generated speech and reports, Whisper-ASR, MOSS-TTS-Nano and the separate Q8 OpenMOSS inference model are not targets. Other folders under VoiceData are left alone. Reparse-point links are removed as links and are never followed.\n\nProceed with permanent deletion?",
             "Confirm MOSS training cleanup",
             MessageBoxButton.YesNo,
             MessageBoxImage.Warning);
@@ -160,11 +160,11 @@ public partial class MainWindow
         if (completed)
         {
             VoiceTrainingRuntimeStatusText.Text = "The failed MOSS training runtime and all retired training workspace files have been removed.";
-            VoiceTrainingDatasetStatusText.Text = "The entire retired VoiceData\\\\Training workspace and MOSS training runtime have been removed. Original WAV files remain.";
+            VoiceTrainingDatasetStatusText.Text = "The entire retired VoiceData\\Training workspace and dedicated MOSS training runtime have been removed. Original WAV files remain.";
             VoiceTrainingStatusText.Text = "Cleanup completed. Your source recordings, MOSS Q8 inference runtime, MOSS-TTS-Nano and Whisper-ASR were preserved.";
             MessageBox.Show(
                 this,
-                "MOSS training cleanup completed.\n\nYour original WAV recordings and the separate inference, Nano and Whisper runtimes were preserved. The training-only disk space has been reclaimed.",
+                "MOSS training cleanup completed.\n\nThe full VoiceData\\Training workspace and MOSS training runtime have been removed. Your original WAV recordings, generated speech/reports, Whisper, Nano and Q8 inference model were preserved. The training-only disk space has been reclaimed.",
                 "Cleanup completed",
                 MessageBoxButton.OK,
                 MessageBoxImage.Information);
