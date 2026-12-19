@@ -144,6 +144,7 @@ def main() -> int:
                 revision=revision,
                 local_dir=str(target),
                 allow_patterns=ALLOW_PATTERNS,
+                force_download=True,
                 token=False,
             )
         else:
