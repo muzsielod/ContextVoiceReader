@@ -23,7 +23,9 @@ def transcribe_one(
     try:
         segments, info = model.transcribe(
             str(path),
-            language=language,
+            # Let Whisper detect the language independently instead of forcing
+            # the expected dataset language; the report can flag mis-detection.
+            language=None,
             task="transcribe",
             beam_size=5,
             temperature=0.0,
@@ -70,7 +72,7 @@ def transcribe_one(
         elapsed = time.perf_counter() - started
         return {
             "transcript": "",
-            "detectedLanguage": language,
+            "detectedLanguage": "",
             "languageProbability": 0.0,
             "averageLogProbability": None,
             "averageNoSpeechProbability": None,
