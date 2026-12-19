@@ -150,7 +150,6 @@ def main() -> int:
             model,
             str(item.get("generatedAudioPath", "")),
             language,
-            args.cpu_threads,
         )
 
         results.append({
