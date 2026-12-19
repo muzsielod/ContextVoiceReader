@@ -416,6 +416,48 @@ public sealed class MossVoiceTrainingService
         Process.Start(new ProcessStartInfo("explorer.exe", TrainingRoot) { UseShellExecute = true });
     }
 
+    public async Task<string> PreviewCleanupAsync(Action<string>? reportLine = null)
+    {
+        if (_busy)
+            throw new InvalidOperationException("Another voice-training operation is already running.");
+        if (!HasCleanupTargets)
+            return "[MOSS cleanup] No MOSS-only training files were found.";
+
+        var script = Path.Combine(AppContext.BaseDirectory, "tools", "Cleanup-MossV15Training.ps1");
+        if (!File.Exists(script))
+            throw new FileNotFoundException("The targeted MOSS training cleanup script was not found.", script);
+
+        _busy = true;
+        var preview = new StringBuilder();
+        try
+        {
+            var startInfo = CreateProcessStartInfo("powershell.exe");
+            startInfo.WorkingDirectory = AppContext.BaseDirectory;
+            startInfo.ArgumentList.Add("-NoProfile");
+            startInfo.ArgumentList.Add("-ExecutionPolicy");
+            startInfo.ArgumentList.Add("Bypass");
+            startInfo.ArgumentList.Add("-File");
+            startInfo.ArgumentList.Add(script);
+
+            void CaptureLine(string line)
+            {
+                preview.AppendLine(line);
+                reportLine?.Invoke(line);
+            }
+
+            await RunProcessAsync(
+                startInfo,
+                CaptureLine,
+                "The MOSS training cleanup preview failed.");
+
+            return preview.ToString();
+        }
+        finally
+        {
+            _busy = false;
+        }
+    }
+
     public async Task CleanupTrainingArtifactsAsync(Action<string>? reportLine = null)
     {
         if (_busy)
