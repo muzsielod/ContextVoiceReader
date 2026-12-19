@@ -14,11 +14,14 @@ try {
     $ImportsRoot = Join-Path $ContextRoot "VoiceData\imports\en"
     $OtherRuntime = Join-Path $ContextRoot "ModelRuntime\OpenMoss-Q8"
     $ExternalTarget = Join-Path $TestRoot "external-python-target"
-    $JunctionPath = Join-Path $RuntimeRoot "python\cpython-3.12-windows-x86_64-none"
+    $PythonRoot = Join-Path $RuntimeRoot "python"
+    $DownloadsRoot = Join-Path $RuntimeRoot "downloads"
+    $DatasetsRoot = Join-Path $TrainingRoot "Datasets"
+    $JunctionPath = Join-Path $PythonRoot "cpython-3.12-windows-x86_64-none"
 
-    New-Item -ItemType Directory -Force -Path $ContextRoot, $RuntimeRoot, $TrainingRoot, $ImportsRoot, $OtherRuntime, $ExternalTarget | Out-Null
-    Set-Content -LiteralPath (Join-Path $RuntimeRoot "downloads\weights-partial.bin") -Value "runtime-data" -Force
-    Set-Content -LiteralPath (Join-Path $TrainingRoot "Datasets\audio-codes.partial.jsonl") -Value "{\"partial\":true}" -Force
+    New-Item -ItemType Directory -Force -Path $ContextRoot, $RuntimeRoot, $PythonRoot, $DownloadsRoot, $TrainingRoot, $DatasetsRoot, $ImportsRoot, $OtherRuntime, $ExternalTarget | Out-Null
+    Set-Content -LiteralPath (Join-Path $DownloadsRoot "weights-partial.bin") -Value "runtime-data" -Force
+    Set-Content -LiteralPath (Join-Path $DatasetsRoot "audio-codes.partial.jsonl") -Value '{"partial":true}' -Force
     Set-Content -LiteralPath (Join-Path $ImportsRoot "original.wav") -Value "original-recording" -Force
     Set-Content -LiteralPath (Join-Path $OtherRuntime "keep.txt") -Value "keep-inference-runtime" -Force
     Set-Content -LiteralPath (Join-Path $ExternalTarget "target-must-survive.txt") -Value "external-target" -Force
