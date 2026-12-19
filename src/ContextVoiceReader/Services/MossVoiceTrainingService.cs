@@ -175,8 +175,7 @@ public sealed class MossVoiceTrainingService
         if (_busy) throw new InvalidOperationException("Another voice-training operation is already running.");
 
         Directory.CreateDirectory(TrainingRoot);
-        var runId = DateTime.Now.ToString("yyyyMMdd-HHmmss-fff");
-        var datasetDirectory = Path.Combine(TrainingRoot, "Datasets", "Dataset-" + runId);
+        var datasetDirectory = Path.Combine(TrainingRoot, "Datasets", "Dataset-Current");
         Directory.CreateDirectory(datasetDirectory);
         var rawManifestPath = Path.Combine(datasetDirectory, "raw-manifest.jsonl");
 
@@ -196,6 +195,12 @@ public sealed class MossVoiceTrainingService
         foreach (var sample in samples)
             manifestText.AppendLine(JsonSerializer.Serialize(sample));
         await File.WriteAllTextAsync(rawManifestPath, manifestText.ToString(), new UTF8Encoding(false));
+
+        // Invalidate the previous active marker until this dataset has been fully
+        // encoded and split. The stable current directory lets a rerun resume the
+        // previous partial audio-code file rather than restarting all WAVs.
+        if (File.Exists(ActiveDatasetMarkerPath))
+            File.Delete(ActiveDatasetMarkerPath);
 
         reportLine?.Invoke(
             $"Creating local audio-code dataset from {samples.Count} indexed recordings " +
