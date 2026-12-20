@@ -82,6 +82,18 @@ if "TARGET_SAMPLE_RATE = 16000" not in data_source or "resample_poly" not in dat
 if "original recordings" not in data_source.lower():
     raise AssertionError("The data preparation report must state that originals remain unchanged.")
 
+if 'parser.add_argument("--languages"' not in data_source or "args.languages" not in data_source:
+    raise AssertionError("Training-data preparation must support a selected language subset.")
+if "TARGET_PEAK_DBFS = -3.0" not in data_source or "MAX_SHARED_GAIN_DB = 10.0" not in data_source:
+    raise AssertionError("Training copies must use bounded peak-safe shared gain.")
+if "calculate_shared_gain_db" not in data_source or '"sharedGainDb"' not in data_source:
+    raise AssertionError("The preparation manifest must record one shared gain per language.")
+
+checkpoint_source = read("Prepare-MmsVitsTrainingCheckpoints.py")
+parse("Prepare-MmsVitsTrainingCheckpoints.py")
+if 'parser.add_argument("--languages"' not in checkpoint_source or "for language in args.languages" not in checkpoint_source:
+    raise AssertionError("Checkpoint preparation must download only the selected language when requested.")
+
 parse("Prepare-MmsVitsTrainingCheckpoints.py")
 parse("monotonic_align/__init__.py")
 parse("utils/configuration_vits.py")
