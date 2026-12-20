@@ -395,6 +395,9 @@ public sealed class MmsVitsPersonalVoiceService
         catch (Exception ex)
         {
             var summary = $"Automatic MMS-VITS pipeline stopped during: {stage}. {ex.GetType().Name}: {ex.Message}";
+            var setupLogPath = Path.Combine(TrainingRuntimeRoot, "setup.log");
+            if (stage == "Preparing isolated CPU training runtime" && File.Exists(setupLogPath))
+                summary += Environment.NewLine + "Detailed setup log: " + setupLogPath;
             reportLine?.Invoke(summary);
             try
             {
