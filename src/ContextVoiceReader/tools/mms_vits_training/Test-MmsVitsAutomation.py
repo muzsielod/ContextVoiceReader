@@ -115,6 +115,10 @@ for required in (
     "AvailableFreeSpace",
     "ReparsePoint",
     "CPU-only PyTorch",
+    '"numpy==1.26.4"',
+    '"pyarrow==20.0.0"',
+    'assert numpy.__version__ == "1.26.4"',
+    'assert pyarrow.__version__ == "20.0.0"',
 ):
     if required not in setup_source:
         raise AssertionError(f"The isolated training setup is missing diagnostic/safety behavior: {required}.")
