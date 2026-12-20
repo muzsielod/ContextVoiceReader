@@ -15,14 +15,14 @@ public partial class MainWindow
     {
         MmsVitsRuntimeStatusText.Text = _mmsVits.GetStatusText();
         MmsVitsDatasetStatusText.Text =
-            "The local English/Hungarian recording manifest has not been analyzed for this model yet.";
+            "The local Hungarian recording manifest has not been screened for personal-voice training yet.";
         MmsVitsStatusText.Text = _mmsVits.IsPrepared
             ? "Ready for an offline CPU baseline test. This is the generic base voice, not your personal voice."
             : "Prepare the two public MMS-VITS checkpoints to begin. No training is started by setup.";
         MmsVitsBenchmarkStatusText.Text = "No MMS-VITS CPU benchmark has been run yet.";
         MmsVitsPersonalVoiceStatusText.Text = _mmsVitsPersonalVoice.IsPrepared
             ? "The isolated CPU training environment is already installed. Start the automatic pipeline when ready."
-            : "One click will prepare the local tools, automatically screen recordings, train both languages and export any valid models.";
+            : "One click will screen the local Hungarian recordings, prepare a private training dataset, fine-tune the Hungarian voice and validate held-out speech.";
         MmsVitsOutputPathText.Text = _mmsVits.OutputRoot;
 
         MossLegacyCleanupStatusText.Text = _voiceTraining.HasCleanupTargets
@@ -57,7 +57,7 @@ public partial class MainWindow
         CreatePersonalVoiceModelsButton.IsEnabled = available;
         CreatePersonalVoiceModelsButton.Content = _mmsVitsPersonalVoice.IsRunning
             ? "Creating local voice models..."
-            : "Create my English + Hungarian voice models automatically";
+            : "Create my Hungarian voice model automatically";
         MmsVitsOpenResultsButton.IsEnabled = !_voiceTrainingBusy;
         MossLegacyCleanupButton.IsEnabled = available && _voiceTraining.HasCleanupTargets;
 
@@ -177,8 +177,8 @@ public partial class MainWindow
         MmsVitsProgress.Visibility = Visibility.Visible;
         MmsVitsProgress.IsIndeterminate = true;
         MmsVitsPersonalVoiceStatusText.Text =
-            "Starting local automation: source-audio audit → 16 kHz copies → bounded English/Hungarian training → export and held-out speech check.";
-        MmsVitsStatusText.Text = "Creating your local English and Hungarian voice models...";
+            "Starting local automation: Hungarian source-audio and transcript audit → normalized 16 kHz copies → bounded Hungarian training → export and held-out speech check.";
+        MmsVitsStatusText.Text = "Creating your local Hungarian voice model...";
         UpdateVoiceTrainingAvailability();
 
         try
