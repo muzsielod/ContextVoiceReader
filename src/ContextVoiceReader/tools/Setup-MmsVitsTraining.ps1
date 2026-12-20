@@ -25,10 +25,19 @@ $MinimumFreeBytes = 8GB
 
 New-Item -ItemType Directory -Force -Path $InstallRoot, $ToolsDirectory, $CacheDirectory, $PythonInstallDirectory, $HuggingFaceDirectory | Out-Null
 
+function Write-SetupFileLog([string]$Message) {
+    try {
+        Add-Content -LiteralPath $SetupLogPath -Value ("[{0}] {1}" -f [DateTime]::UtcNow.ToString("o"), $Message) -Encoding UTF8 -ErrorAction Stop
+    }
+    catch {
+        Write-Warning ("Could not append the diagnostic setup file (the live application log remains available): " + $_.Exception.Message)
+    }
+}
+
 function Write-Step([string]$Message) {
     $line = "[MMS-VITS training setup] " + $Message
     Write-Output $line
-    Add-Content -LiteralPath $SetupLogPath -Value ("[{0}] {1}" -f [DateTime]::UtcNow.ToString("o"), $line) -Encoding UTF8
+    Write-SetupFileLog $line
 }
 
 function Invoke-Checked([string]$Executable, [string[]]$Arguments, [string]$FailureMessage) {
@@ -39,7 +48,7 @@ function Invoke-Checked([string]$Executable, [string[]]$Arguments, [string]$Fail
     foreach ($item in $commandOutput) {
         $line = [string]$item
         Write-Output $line
-        Add-Content -LiteralPath $SetupLogPath -Value $line -Encoding UTF8
+        Write-SetupFileLog $line
     }
 
     if ($exitCode -ne 0) {
