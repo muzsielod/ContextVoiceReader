@@ -421,7 +421,7 @@
                         </Border>
 
                         <TextBlock Margin="0,14,0,0" Foreground="#526273" TextWrapping="Wrap"
-                                   Text="Milestone 0.8: local MMS-VITS English/Hungarian base-model CPU evaluation and recording-set readiness analysis. The prior MOSS v1.5 CPU training experiment is retired. The baseline uses generic pretrained voices; speaker adaptation is a later milestone and requires a separate training feasibility test."/>
+                                   Text="Milestone 0.9: local MMS-VITS base-model evaluation plus an experimental, fully local Hungarian personal-voice adaptation workflow. The prior MOSS v1.5 CPU training experiment is retired. The initial speaker-adaptation target is Hungarian only; English adaptation can be evaluated after the Hungarian pilot."/>
                     </StackPanel>
                 </ScrollViewer>
             </TabItem>
@@ -431,7 +431,7 @@
                         <TextBlock Text="MMS-VITS — local bilingual model evaluation"
                                    FontSize="22" FontWeight="SemiBold"/>
                         <TextBlock Margin="0,6,0,14" TextWrapping="Wrap"
-                                   Text="The replacement candidate is Meta MMS-VITS: two separate VITS text-to-speech checkpoints, one for English and one for Hungarian. This milestone measures base-model CPU inference and checks the existing recording set. It does not fine-tune your voice yet."/>
+                                   Text="The base reader uses separate Meta MMS-VITS checkpoints for English and Hungarian. The personal-voice workflow below uses the Hungarian checkpoint, audits local recordings with offline Whisper, creates normalized 16 kHz copies, performs bounded CPU fine-tuning and validates held-out speech. It does not alter source WAVs."/>
                         <Border Background="#FFF6E5" BorderBrush="#E7C77B" BorderThickness="1"
                                 CornerRadius="8" Padding="14" Margin="0,0,0,14">
                             <StackPanel>
@@ -439,7 +439,7 @@
                                 <TextBlock Margin="0,5,0,0" TextWrapping="Wrap"
                                            Text="The public checkpoints are about 145 MB each. Setup also installs a separate private Python/PyTorch CPU runtime. The public model weights and any fine-tuned derivatives are licensed CC BY-NC 4.0 (non-commercial use only)."/>
                                 <TextBlock Margin="0,5,0,0" TextWrapping="Wrap"
-                                           Text="The published VITS/MMS fine-tuning guide describes good results with roughly 80–150 samples. Your English and Hungarian models are separate, and the current 22/25-recording pilot is below that example range for each language. This is guidance, not a hard technical cutoff."/>
+                                           Text="The published VITS/MMS fine-tuning guide describes good results with roughly 80–150 samples. The current Hungarian pilot has 25 recordings, below that example range. We are testing whether careful local adaptation can produce a useful first model; this is guidance, not a hard technical cutoff."/>
                                 <TextBlock Margin="0,5,0,0" TextWrapping="Wrap"
                                            Text="All setup and inference remain local after the public model download. Your WAVs, manifests, generated speech and trained weights are never uploaded. No training action is enabled in this evaluation stage."/>
                             </StackPanel>
@@ -541,7 +541,7 @@
                 <StackPanel Margin="24">
                     <TextBlock Text="Milestone 0.8.0 — MMS-VITS bilingual model feasibility" FontSize="22" FontWeight="SemiBold"/>
                     <TextBlock Margin="0,10,0,0" Text="Implemented: local WAV recording, guided bilingual prompts, local dataset manifest, audio quality screening, offline Whisper comparison, MOSS v1.5 synthesis validation and local A/B playback. The experimental 4B MOSS CPU training path is retired on this hardware."/>
-                    <TextBlock Margin="0,10,0,0" Text="Implemented in this milestone: isolated local MMS-VITS CPU runtime, pinned public English/Hungarian generator downloads, offline base-model synthesis benchmark and local recording-set readiness report. No fine-tuning is started. The unmodified base models do not speak in the user voice. Next: assess the measured CPU results and dataset quality, then implement a tightly bounded training smoke test only if justified. Later: bilingual speaker adaptation, reference-free inference integration, concept reader, forced alignment, phoneme-level pronunciation scoring, speaker-similarity analysis, contextual narration planner, EPUB/PDF parsing and audio export."/>
+                    <TextBlock Margin="0,10,0,0" Text="Implemented in this milestone: isolated local MMS-VITS CPU runtime, pinned public base-model downloads, offline synthesis benchmark, automatic Hungarian Whisper/audio screening, derived 16 kHz mono copies with shared peak-safe gain, bounded local Hungarian fine-tuning, model export and held-out speech evaluation. Training remains experimental and no personal audio or model weights are uploaded by the app. The generic base models do not speak in the user voice. Later: bilingual speaker adaptation, reference-free inference integration, concept reader, forced alignment, phoneme-level pronunciation scoring, speaker-similarity analysis, contextual narration planner, EPUB/PDF parsing and audio export."/>
                 </StackPanel>
             </TabItem>
         </TabControl>
