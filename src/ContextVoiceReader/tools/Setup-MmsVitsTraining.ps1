@@ -20,18 +20,48 @@ $CacheDirectory = Join-Path $InstallRoot "uv-cache"
 $PythonInstallDirectory = Join-Path $InstallRoot "python"
 $HuggingFaceDirectory = Join-Path $InstallRoot "huggingface"
 $MarkerPath = Join-Path $InstallRoot "mms-vits-training-install.json"
+$SetupLogPath = Join-Path $InstallRoot "setup.log"
+$MinimumFreeBytes = 8GB
 
 New-Item -ItemType Directory -Force -Path $InstallRoot, $ToolsDirectory, $CacheDirectory, $PythonInstallDirectory, $HuggingFaceDirectory | Out-Null
 
 function Write-Step([string]$Message) {
-    Write-Output ("[MMS-VITS training setup] " + $Message)
+    $line = "[MMS-VITS training setup] " + $Message
+    Write-Output $line
+    Add-Content -LiteralPath $SetupLogPath -Value ("[{0}] {1}" -f [DateTime]::UtcNow.ToString("o"), $line) -Encoding UTF8
 }
 
 function Invoke-Checked([string]$Executable, [string[]]$Arguments, [string]$FailureMessage) {
-    & $Executable @Arguments
-    if ($LASTEXITCODE -ne 0) {
-        throw "$FailureMessage (exit code $LASTEXITCODE)."
+    Write-Step ("Running: " + $Executable + " " + ($Arguments -join " "))
+    $commandOutput = @(& $Executable @Arguments 2>&1)
+    $exitCode = $LASTEXITCODE
+
+    foreach ($item in $commandOutput) {
+        $line = [string]$item
+        Write-Output $line
+        Add-Content -LiteralPath $SetupLogPath -Value $line -Encoding UTF8
     }
+
+    if ($exitCode -ne 0) {
+        throw "$FailureMessage (exit code $exitCode). Executable: $Executable"
+    }
+}
+
+Write-Step "Starting isolated training runtime setup."
+Write-Step ("Training install root: " + $InstallRoot)
+Write-Step ("Inference runtime root: " + $InferenceRuntimeRoot)
+
+$driveRoot = [System.IO.Path]::GetPathRoot($InstallRoot)
+$driveInfo = [System.IO.DriveInfo]::new($driveRoot)
+$availableFreeBytes = $driveInfo.AvailableFreeSpace
+Write-Step ("Available disk space on " + $driveRoot + ": " + [math]::Round($availableFreeBytes / 1GB, 2) + " GiB.")
+if ($availableFreeBytes -lt $MinimumFreeBytes) {
+    throw (
+        "Insufficient free disk space for the separate CPU training environment. " +
+        "At least 8 GiB is required; found " +
+        [math]::Round($availableFreeBytes / 1GB, 2) + " GiB on " + $driveRoot +
+        ". Free space and start the automatic run again. No existing model or source recording was removed."
+    )
 }
 
 if (-not (Test-Path -LiteralPath $UvExecutable -PathType Leaf)) {
@@ -42,8 +72,12 @@ $BasePython = Get-ChildItem -LiteralPath $BasePythonRoot -Filter "python.exe" -F
     Where-Object { $_.FullName -notmatch "\\Scripts\\" } |
     Select-Object -First 1
 if ($null -eq $BasePython) {
-    throw "The base Python installation from the prepared MMS-VITS runtime could not be located."
+    throw "The base Python installation from the prepared MMS-VITS runtime could not be located under: $BasePythonRoot"
 }
+
+Invoke-Checked $UvExecutable @("--version") "Could not execute the verified uv installer"
+Invoke-Checked $BasePython.FullName @("--version") "The base Python runtime could not be executed"
+Write-Step ("Using base Python: " + $BasePython.FullName)
 
 $env:UV_CACHE_DIR = $CacheDirectory
 $env:UV_PYTHON_INSTALL_DIR = $PythonInstallDirectory
@@ -55,14 +89,30 @@ $env:WANDB_DISABLED = "true"
 $env:DO_NOT_TRACK = "1"
 $env:HF_HUB_OFFLINE = "0"
 
+if (Test-Path -LiteralPath $PythonExecutable -PathType Leaf) {
+    Write-Step "An earlier training environment exists. Verifying its Python interpreter before reusing it..."
+    $null = & $PythonExecutable -c "import sys; print(sys.version)"
+    $pythonExitCode = $LASTEXITCODE
+    if ($pythonExitCode -ne 0) {
+        Write-Step "The existing training virtual environment is incomplete. Recreating only its dedicated venv folder."
+        $venvItem = Get-Item -LiteralPath $VenvDirectory -Force
+        if (($venvItem.Attributes -band [System.IO.FileAttributes]::ReparsePoint) -ne 0) {
+            throw "The training venv path is a symbolic link or junction; refusing to remove or follow it: $VenvDirectory"
+        }
+        Remove-Item -LiteralPath $VenvDirectory -Recurse -Force
+    }
+}
+
 if (-not (Test-Path -LiteralPath $PythonExecutable -PathType Leaf)) {
     Write-Step "Creating an isolated training-only environment from the already installed Python 3.12 runtime..."
     Invoke-Checked $UvExecutable @("venv", "--python", $BasePython.FullName, $VenvDirectory) "Could not create the isolated MMS-VITS training environment"
 }
 
 if (-not (Test-Path -LiteralPath $PythonExecutable -PathType Leaf)) {
-    throw "The isolated training Python executable was not created."
+    throw "The isolated training Python executable was not created: $PythonExecutable"
 }
+
+Invoke-Checked $PythonExecutable @("--version") "The isolated training Python executable could not be started"
 
 Write-Step "Installing CPU-only PyTorch 2.9.1..."
 $TorchArguments = @(
@@ -70,7 +120,7 @@ $TorchArguments = @(
     "--index-url", "https://download.pytorch.org/whl/cpu",
     "torch==2.9.1"
 )
-Invoke-Checked $UvExecutable $TorchArguments "Could not install CPU-only PyTorch"
+Invoke-Checked $UvExecutable $TorchArguments "Could not install CPU-only PyTorch 2.9.1"
 
 Write-Step "Installing pinned, offline-capable VITS training dependencies..."
 $Packages = @(
@@ -90,9 +140,13 @@ $PackageArguments = @("pip", "install", "--python", $PythonExecutable) + $Packag
 Invoke-Checked $UvExecutable $PackageArguments "Could not install MMS-VITS training dependencies"
 
 $VerifyCode = @'
+import sys
 import torch, transformers, datasets, accelerate, soundfile, scipy, librosa
 from transformers import VitsModel, VitsTokenizer
+assert sys.version_info[:2] == (3, 12), "The training runtime must use Python 3.12."
 assert not torch.cuda.is_available(), "The training runtime must remain CPU-only."
+assert torch.version.cuda is None, "A CUDA-enabled PyTorch build was installed instead of CPU-only PyTorch."
+print("python=" + sys.version.split()[0])
 print("torch=" + torch.__version__)
 print("transformers=" + transformers.__version__)
 print("datasets=" + datasets.__version__)
@@ -105,6 +159,7 @@ Invoke-Checked $PythonExecutable @("-c", $VerifyCode) "The isolated MMS-VITS tra
 $Marker = @{
     runtime = "ContextVoiceReader MMS-VITS personal voice training"
     python = "Private Python 3.12"
+    pythonExecutable = $PythonExecutable
     pytorch = "2.9.1 CPU-only"
     transformers = "4.44.2"
     datasets = "2.21.0"
@@ -124,3 +179,4 @@ $Marker = @{
 Write-Step "Isolated local CPU training runtime is ready."
 Write-Step "No personal audio or transcripts were uploaded; model checkpoints are prepared separately."
 Write-Step ("Runtime directory: " + $InstallRoot)
+Write-Step ("Setup log: " + $SetupLogPath)
