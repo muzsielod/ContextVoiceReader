@@ -103,3 +103,18 @@ parse("utils/plot.py")
 parse("utils/romanize.py")
 
 print("MMS-VITS automation checks passed: local-only data, no telemetry/publishing, quality gates, CPU time and loss guards.")
+
+setup_path = ROOT.parent / "Setup-MmsVitsTraining.ps1"
+if not setup_path.is_file():
+    raise AssertionError("The isolated MMS-VITS training setup script is missing.")
+setup_source = setup_path.read_text(encoding="utf-8")
+for required in (
+    "MinimumFreeBytes = 8GB",
+    "setup.log",
+    "Write-SetupFileLog",
+    "AvailableFreeSpace",
+    "ReparsePoint",
+    "CPU-only PyTorch",
+):
+    if required not in setup_source:
+        raise AssertionError(f"The isolated training setup is missing diagnostic/safety behavior: {required}.")
