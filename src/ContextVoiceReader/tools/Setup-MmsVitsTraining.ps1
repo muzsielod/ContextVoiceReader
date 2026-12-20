@@ -159,6 +159,7 @@ $Packages = @(
     "datasets[audio]==2.21.0",
     "accelerate==0.34.2",
     "numpy==1.26.4",
+    "pyarrow==20.0.0",
     "soundfile==0.12.1",
     "scipy==1.14.1",
     "librosa==0.10.2.post1",
@@ -172,12 +173,16 @@ Invoke-Checked $UvExecutable $PackageArguments "Could not install MMS-VITS train
 
 $VerifyCode = @'
 import sys
-import torch, transformers, datasets, accelerate, soundfile, scipy, librosa
+import numpy, pyarrow, torch, transformers, datasets, accelerate, soundfile, scipy, librosa
 from transformers import VitsModel, VitsTokenizer
 assert sys.version_info[:2] == (3, 12), "The training runtime must use Python 3.12."
+assert numpy.__version__ == "1.26.4", "The training runtime must use the validated NumPy 1.26.4 build."
+assert pyarrow.__version__ == "20.0.0", "The training runtime must use PyArrow 20.0.0 with datasets 2.21.0."
 assert not torch.cuda.is_available(), "The training runtime must remain CPU-only."
 assert torch.version.cuda is None, "A CUDA-enabled PyTorch build was installed instead of CPU-only PyTorch."
 print("python=" + sys.version.split()[0])
+print("numpy=" + numpy.__version__)
+print("pyarrow=" + pyarrow.__version__)
 print("torch=" + torch.__version__)
 print("transformers=" + transformers.__version__)
 print("datasets=" + datasets.__version__)
@@ -195,6 +200,8 @@ $Marker = @{
     transformers = "4.44.2"
     datasets = "2.21.0"
     accelerate = "0.34.2"
+    numpy = "1.26.4"
+    pyarrow = "20.0.0"
     audioSamplingRate = 16000
     telemetry = "disabled"
     remoteDatasetAccess = "disabled"
