@@ -98,16 +98,27 @@ $env:WANDB_DISABLED = "true"
 $env:DO_NOT_TRACK = "1"
 $env:HF_HUB_OFFLINE = "0"
 
+if (Test-Path -LiteralPath $VenvDirectory) {
+    $venvItem = Get-Item -LiteralPath $VenvDirectory -Force
+    if (($venvItem.Attributes -band [System.IO.FileAttributes]::ReparsePoint) -ne 0) {
+        throw "The training venv path is a symbolic link or junction; refusing to remove or follow it: $VenvDirectory"
+    }
+}
+
 if (Test-Path -LiteralPath $PythonExecutable -PathType Leaf) {
     Write-Step "An earlier training environment exists. Verifying its Python interpreter before reusing it..."
-    $null = & $PythonExecutable -c "import sys; print(sys.version)"
-    $pythonExitCode = $LASTEXITCODE
+    $pythonExitCode = 0
+    try {
+        $null = & $PythonExecutable -c "import sys; print(sys.version)"
+        $pythonExitCode = $LASTEXITCODE
+    }
+    catch {
+        $pythonExitCode = 1
+        Write-Step ("The existing training Python could not be launched: " + $_.Exception.Message)
+    }
+
     if ($pythonExitCode -ne 0) {
         Write-Step "The existing training virtual environment is incomplete. Recreating only its dedicated venv folder."
-        $venvItem = Get-Item -LiteralPath $VenvDirectory -Force
-        if (($venvItem.Attributes -band [System.IO.FileAttributes]::ReparsePoint) -ne 0) {
-            throw "The training venv path is a symbolic link or junction; refusing to remove or follow it: $VenvDirectory"
-        }
         Remove-Item -LiteralPath $VenvDirectory -Recurse -Force
     }
 }
