@@ -451,17 +451,17 @@
                                 <TextBlock Text="Create your personal voice models automatically"
                                            FontSize="18" FontWeight="SemiBold"/>
                                 <TextBlock Margin="0,5,0,10" TextWrapping="Wrap"
-                                           Text="One click runs the complete local workflow: prepare the required tools, check every English and Hungarian recording against its prompt with offline Whisper, exclude unsuitable samples, create 16 kHz mono training copies, fine-tune each language separately, export the models and check held-out generated speech. Original WAV files are never changed."/>
+                                           Text="One click runs the Hungarian personal-voice workflow: prepare the local tools, check every Hungarian recording against its prompt with offline Whisper, exclude unsuitable samples, create 16 kHz mono training copies with one shared peak-safe gain, fine-tune the Hungarian model, export it and check held-out generated speech. Original WAV files are never changed."/>
                                 <TextBlock Margin="0,0,0,8" TextWrapping="Wrap"
-                                           Text="CPU safety limit: up to 10 minutes per language, with a hard process timeout. Training stops on non-finite loss; the app exports a model only after at least 10 optimizer steps and local inference validation. This is an experimental pilot on a small dataset, not a guaranteed personal-voice result."/>
+                                           Text="CPU safety limit: up to 10 minutes of Hungarian training, with a hard process timeout. Training stops on non-finite loss; the app exports a model only after at least 10 optimizer steps and local inference validation. This is an experimental pilot on a small dataset, not a guaranteed personal-voice result."/>
                                 <Button x:Name="CreatePersonalVoiceModelsButton"
-                                        Content="Create my English + Hungarian voice models automatically"
+                                        Content="Create my Hungarian voice model automatically"
                                         Click="CreatePersonalVoiceModels_Click"
                                         MinWidth="420" HorizontalAlignment="Left"
                                         FontWeight="SemiBold" Background="#DCEBFA"/>
                                 <TextBlock x:Name="MmsVitsPersonalVoiceStatusText"
                                            Margin="0,8,0,0" TextWrapping="Wrap"
-                                           Text="One click will prepare the local tools, automatically screen recordings, train both languages and export any valid models."/>
+                                           Text="One click will screen the local Hungarian recordings, prepare a private training dataset, fine-tune the Hungarian voice and validate held-out speech."/>
                             </StackPanel>
                         </Border>
 
