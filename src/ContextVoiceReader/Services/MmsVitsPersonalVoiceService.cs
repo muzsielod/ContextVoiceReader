@@ -397,7 +397,22 @@ public sealed class MmsVitsPersonalVoiceService
             var summary = $"Automatic MMS-VITS pipeline stopped during: {stage}. {ex.GetType().Name}: {ex.Message}";
             var setupLogPath = Path.Combine(TrainingRuntimeRoot, "setup.log");
             if (stage == "Preparing isolated CPU training runtime" && File.Exists(setupLogPath))
+            {
                 summary += Environment.NewLine + "Detailed setup log: " + setupLogPath;
+                try
+                {
+                    var diagnosticLines = File.ReadAllLines(setupLogPath)
+                        .Where(line => !string.IsNullOrWhiteSpace(line))
+                        .TakeLast(12);
+                    var diagnosticTail = string.Join(Environment.NewLine, diagnosticLines);
+                    if (!string.IsNullOrWhiteSpace(diagnosticTail))
+                        summary += Environment.NewLine + "Last setup details:" + Environment.NewLine + diagnosticTail;
+                }
+                catch (IOException)
+                {
+                    // The run folder and setup-log path remain available for manual inspection.
+                }
+            }
             reportLine?.Invoke(summary);
             try
             {
