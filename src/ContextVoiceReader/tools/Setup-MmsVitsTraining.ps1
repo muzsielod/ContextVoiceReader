@@ -42,6 +42,8 @@ function Write-Step([string]$Message) {
 
 function Invoke-Checked([string]$Executable, [string[]]$Arguments, [string]$FailureMessage) {
     Write-Step ("Running: " + $Executable + " " + ($Arguments -join " "))
+    $commandOutput = @()
+    $exitCode = 1
     $previousErrorActionPreference = $ErrorActionPreference
     try {
         # Native installers may write harmless warnings to stderr. Capture them as
