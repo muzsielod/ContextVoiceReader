@@ -27,6 +27,9 @@ public sealed record MmsPersonalVoiceRunResult(
 
 public sealed class MmsVitsPersonalVoiceService
 {
+    // The first personal-voice milestone is Hungarian-only; English remains available in the reader.
+    private static readonly string[] TargetLanguages = { "hu" };
+
     private static readonly JsonSerializerOptions JsonOptions = new()
     {
         WriteIndented = true,
@@ -128,7 +131,7 @@ public sealed class MmsVitsPersonalVoiceService
             if (!whisper.IsPrepared)
             {
                 stage = "Preparing local Whisper speech-recognition runtime";
-                reportLine?.Invoke("Preparing offline Whisper locally so the app can automatically check every recording against its prompt...");
+                reportLine?.Invoke("Preparing offline Whisper locally to check every Hungarian recording against its prompt...");
                 await whisper.PrepareAsync(reportLine);
             }
             else
@@ -149,9 +152,10 @@ public sealed class MmsVitsPersonalVoiceService
                 "--input-manifest", auditInputPath,
                 "--output-json", auditReportPath,
                 "--cpu-threads", "8",
-                "--minimum-candidates-per-language", "10");
+                "--minimum-candidates-per-language", "10",
+                "--languages", "hu");
 
-            reportLine?.Invoke("Checking all 47 local recordings with Whisper: exact prompt match, language detection, audio level, clipping, silence and duration.");
+            reportLine?.Invoke("Checking the local Hungarian recordings with offline Whisper: prompt agreement, language identity, audio level, clipping, silence and duration.");
             var auditExitCode = await RunProcessAsync(
                 auditStart, reportLine, "Automatic dataset quality screening failed.",
                 timeout: TimeSpan.FromMinutes(45), cancellationToken: cancellationToken, allowedExitCodes: [0, 3]);
@@ -168,10 +172,9 @@ public sealed class MmsVitsPersonalVoiceService
             if (!trainingDataReady || auditExitCode != 0)
             {
                 var message =
-                    "Automatic quality screening did not approve enough recordings for both languages. " +
+                    "Automatic quality screening did not approve enough Hungarian recordings. " +
                     "No training was started and no original files were changed. " +
-                    $"English: {auditCounts["en"].Included}/{auditCounts["en"].Total} candidates; " +
-                    $"Hungarian: {auditCounts["hu"].Included}/{auditCounts["hu"].Total} candidates. " +
+                    $"Hungarian: {auditCounts["hu"].Included}/{auditCounts["hu"].Total} candidates. "
                     "The audit report lists each excluded recording and the reason.";
                 reportLine?.Invoke(message);
                 var summary = message + Environment.NewLine + "Audit report: " + auditReportPath;
@@ -184,8 +187,7 @@ public sealed class MmsVitsPersonalVoiceService
             }
 
             reportLine?.Invoke(
-                $"Automatic screening passed: English {auditCounts["en"].Included}/22, " +
-                $"Hungarian {auditCounts["hu"].Included}/25. Preparing private training copies.");
+                $"Automatic screening passed for Hungarian: {auditCounts["hu"].Included}/{auditCounts["hu"].Total} candidates. Preparing private training copies.");
 
             stage = "Preparing isolated CPU training runtime";
             if (!IsPrepared)
@@ -217,7 +219,8 @@ public sealed class MmsVitsPersonalVoiceService
                 checkpointScript,
                 "--models-directory", mmsVits.ModelsDirectory,
                 "--training-checkpoints-directory", TrainingCheckpointsDirectory,
-                "--trainer-directory", TrainerDirectory);
+                "--trainer-directory", TrainerDirectory,
+                "--languages", "hu");
             checkpointStart.Environment["HF_HUB_DISABLE_TELEMETRY"] = "1";
             checkpointStart.Environment["HF_HUB_DISABLE_IMPLICIT_TOKEN"] = "1";
             checkpointStart.Environment["WANDB_DISABLED"] = "true";
@@ -234,14 +237,15 @@ public sealed class MmsVitsPersonalVoiceService
                 prepareDataScript,
                 "--audit-json", auditReportPath,
                 "--output-directory", trainingDatasetDirectory,
-                "--seed", "555");
+                "--seed", "555",
+                "--languages", "hu");
             reportLine?.Invoke("Creating deterministic 16 kHz mono training and held-out copies. The original 44.1 kHz recordings are read-only.");
             await RunProcessAsync(dataStart, reportLine,
                 "MMS-VITS private training-data preparation failed.",
                 timeout: TimeSpan.FromMinutes(20), cancellationToken: cancellationToken);
 
-            stage = "Fine-tuning English and Hungarian voice models";
-            foreach (var language in new[] { "en", "hu" })
+            stage = "Fine-tuning the Hungarian personal-voice model";
+            foreach (var language in TargetLanguages)
             {
                 cancellationToken.ThrowIfCancellationRequested();
                 var languageReportPath = Path.Combine(runDirectory, $"personal-voice-{language}-report.json");
@@ -337,7 +341,7 @@ public sealed class MmsVitsPersonalVoiceService
                 evaluationArguments.AddRange(evaluationLanguages);
                 AddArguments(evalStart, evaluationArguments.ToArray());
 
-                reportLine?.Invoke("Running local Whisper on the held-out English and Hungarian samples generated by the exported models.");
+                reportLine?.Invoke("Running local Whisper on the held-out Hungarian samples generated by the exported model.");
                 var evalExit = await RunProcessAsync(
                     evalStart, reportLine,
                     "Held-out speech evaluation process failed.",
@@ -353,7 +357,7 @@ public sealed class MmsVitsPersonalVoiceService
             }
             else
             {
-                reportLine?.Invoke("Held-out comparison was not run for both languages because both model exports were not available.");
+                reportLine?.Invoke("Held-out comparison was not run because no Hungarian model export was available.");
             }
 
             stage = "Complete";
@@ -418,7 +422,7 @@ public sealed class MmsVitsPersonalVoiceService
         var items = new List<object>();
         var usedIds = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
 
-        foreach (var language in new[] { "en", "hu" })
+        foreach (var language in TargetLanguages)
         {
             var prompts = PromptLibrary.Load(language)
                 .GroupBy(item => item.Id, StringComparer.OrdinalIgnoreCase)
@@ -559,7 +563,7 @@ public sealed class MmsVitsPersonalVoiceService
             languages.ValueKind != JsonValueKind.Object)
             throw new InvalidOperationException("The local dataset audit did not return per-language results.");
 
-        foreach (var language in new[] { "en", "hu" })
+        foreach (var language in TargetLanguages)
         {
             if (!languages.TryGetProperty(language, out var item))
                 throw new InvalidOperationException($"The local dataset audit did not return {language.ToUpperInvariant()} results.");
@@ -612,7 +616,7 @@ public sealed class MmsVitsPersonalVoiceService
         if (File.Exists(validationPath))
             lines.Add("Held-out evaluation: " + validationPath);
         lines.Add("Complete local run: " + runDirectory);
-        lines.Add("Original 44.1 kHz WAVs were read-only; training copies were resampled to 16 kHz mono.");
+        lines.Add("Original 44.1 kHz WAVs were read-only; training copies were resampled to 16 kHz mono and received one shared peak-safe gain.");
         lines.Add("No personal recordings, transcripts or trained weights were uploaded.");
         return string.Join(Environment.NewLine, lines);
     }
