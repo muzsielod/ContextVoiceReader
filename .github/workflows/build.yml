@@ -19,7 +19,11 @@ jobs:
           $scripts = @(
             "src/ContextVoiceReader/tools/Setup-MossTtsNano.ps1",
             "src/ContextVoiceReader/tools/Setup-OfflineWhisper.ps1",
-            "src/ContextVoiceReader/tools/Setup-OpenMossLocalV15.ps1"
+            "src/ContextVoiceReader/tools/Setup-OpenMossLocalV15.ps1",
+            "src/ContextVoiceReader/tools/Setup-MossV15Training.ps1",
+            "src/ContextVoiceReader/tools/Cleanup-MossV15Training.ps1",
+            "src/ContextVoiceReader/tools/Setup-MmsVits.ps1",
+            "src/ContextVoiceReader/tools/Setup-MmsVitsTraining.ps1"
           )
           foreach ($script in $scripts) {
             $tokens = $null
@@ -30,6 +34,9 @@ jobs:
               exit 1
             }
           }
+      - name: Test targeted MOSS cleanup behavior
+        shell: pwsh
+        run: pwsh -NoProfile -File src/ContextVoiceReader/tools/Test-Cleanup-MossV15Training.ps1
       - name: Set up Python for script validation
         uses: actions/setup-python@v5
         with:
@@ -38,6 +45,44 @@ jobs:
         run: |
           python -m py_compile src/ContextVoiceReader/tools/Prepare-OfflineWhisper.py
           python -m py_compile src/ContextVoiceReader/tools/Transcribe-OfflineWhisper.py
+          python -m py_compile src/ContextVoiceReader/tools/Download-MossV15TrainingAssets.py
+          python -m py_compile src/ContextVoiceReader/tools/Prepare-MossV15TrainingData.py
+          python -m py_compile src/ContextVoiceReader/tools/Probe-MossV15Training.py
+          python -m py_compile src/ContextVoiceReader/tools/Train-MossV15-LoRA.py
+          python -m py_compile src/ContextVoiceReader/tools/Prepare-MmsVitsModels.py
+          python -m py_compile src/ContextVoiceReader/tools/Benchmark-MmsVits.py
+          python -m py_compile src/ContextVoiceReader/tools/mms_vits_training/Prepare-MmsVitsTrainingCheckpoints.py
+          python -m py_compile src/ContextVoiceReader/tools/mms_vits_training/Audit-MmsVitsDataset.py
+          python -m py_compile src/ContextVoiceReader/tools/mms_vits_training/Prepare-MmsVitsTrainingData.py
+          python -m py_compile src/ContextVoiceReader/tools/mms_vits_training/Train-MmsVitsPersonalVoice.py
+          python -m py_compile src/ContextVoiceReader/tools/mms_vits_training/run_vits_finetuning.py
+          python -m py_compile src/ContextVoiceReader/tools/mms_vits_training/convert_original_discriminator_checkpoint.py
+          python -m py_compile src/ContextVoiceReader/tools/mms_vits_training/utils/__init__.py
+          python -m py_compile src/ContextVoiceReader/tools/mms_vits_training/utils/configuration_vits.py
+          python -m py_compile src/ContextVoiceReader/tools/mms_vits_training/utils/feature_extraction_vits.py
+          python -m py_compile src/ContextVoiceReader/tools/mms_vits_training/utils/modeling_vits_training.py
+          python -m py_compile src/ContextVoiceReader/tools/mms_vits_training/utils/plot.py
+          python -m py_compile src/ContextVoiceReader/tools/mms_vits_training/utils/romanize.py
+          python -m py_compile src/ContextVoiceReader/tools/mms_vits_training/monotonic_align/__init__.py
+          python src/ContextVoiceReader/tools/mms_vits_training/Test-MmsVitsAutomation.py
+      - name: Verify MMS-VITS benchmark imports
+        shell: pwsh
+        run: |
+          @'
+          import ast
+          from pathlib import Path
+
+          path = Path("src/ContextVoiceReader/tools/Benchmark-MmsVits.py")
+          tree = ast.parse(path.read_text(encoding="utf-8"))
+          imported = {
+              alias.name
+              for node in ast.walk(tree)
+              if isinstance(node, ast.ImportFrom) and node.module == "transformers"
+              for alias in node.names
+          }
+          if "set_seed" not in imported:
+              raise SystemExit("Benchmark calls Transformers set_seed but does not import it.")
+          '@ | python -
       - name: Set up .NET
         uses: actions/setup-dotnet@v4
         with:

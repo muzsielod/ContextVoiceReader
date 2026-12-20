@@ -35,7 +35,7 @@ public partial class MainWindow
     private void UpdateCompleteVoiceValidationAvailability()
     {
         var busy = _mossV15Preparing || _completeValidationRunning ||
-                   _batchRunning || _speechRecognitionPreparing || _speechRecognitionRunning;
+                   _batchRunning || _speechRecognitionPreparing || _speechRecognitionRunning || _voiceTrainingBusy;
 
         PrepareLocalV15Button.IsEnabled = !busy &&
             (!_mossV15.IsPrepared || !_offlineSpeechRecognition.IsPrepared);
@@ -51,7 +51,7 @@ public partial class MainWindow
     private async void PrepareLocalV15_Click(object sender, RoutedEventArgs e)
     {
         if (_mossV15Preparing || _completeValidationRunning || _batchRunning ||
-            _speechRecognitionPreparing || _speechRecognitionRunning)
+            _speechRecognitionPreparing || _speechRecognitionRunning || _voiceTrainingBusy)
             return;
 
         _mossV15Preparing = true;
@@ -109,13 +109,14 @@ public partial class MainWindow
             LocalV15SetupProgress.IsIndeterminate = false;
             LocalV15SetupProgress.Visibility = Visibility.Collapsed;
             UpdateCompleteVoiceValidationAvailability();
+            UpdateVoiceTrainingAvailability();
         }
     }
 
     private async void RunCompleteVoiceValidation_Click(object sender, RoutedEventArgs e)
     {
         if (_mossV15Preparing || _completeValidationRunning || _batchRunning ||
-            _speechRecognitionPreparing || _speechRecognitionRunning)
+            _speechRecognitionPreparing || _speechRecognitionRunning || _voiceTrainingBusy)
             return;
 
         if (!_mossV15.IsPrepared || !_offlineSpeechRecognition.IsPrepared)
@@ -182,6 +183,7 @@ public partial class MainWindow
             AnalyzeGeneratedAudioButton.IsEnabled = true;
             UpdateSpeechRecognitionAvailability();
             UpdateCompleteVoiceValidationAvailability();
+            UpdateVoiceTrainingAvailability();
         }
     }
 
