@@ -113,7 +113,7 @@ public sealed class MmsVitsPersonalVoiceService
         {
             Directory.CreateDirectory(runDirectory);
             cancellationToken.ThrowIfCancellationRequested();
-            reportLine?.Invoke("Starting fully automated local English + Hungarian voice model creation.");
+            reportLine?.Invoke("Starting fully automated local Hungarian personal-voice model creation.");
             reportLine?.Invoke("Original WAVs and the existing manifest will remain unchanged.");
 
             if (!mmsVits.IsPrepared)
