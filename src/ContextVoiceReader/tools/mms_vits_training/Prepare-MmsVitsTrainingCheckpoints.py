@@ -46,6 +46,7 @@ def main() -> int:
     parser.add_argument("--models-directory", required=True, type=Path)
     parser.add_argument("--training-checkpoints-directory", required=True, type=Path)
     parser.add_argument("--trainer-directory", required=True, type=Path)
+    parser.add_argument("--languages", nargs="+", choices=tuple(LANGUAGES), default=tuple(LANGUAGES))
     args = parser.parse_args()
 
     models_root = args.models_directory.resolve()
@@ -71,7 +72,8 @@ def main() -> int:
     training_root.mkdir(parents=True, exist_ok=True)
     results: dict[str, Any] = {}
 
-    for language, details in LANGUAGES.items():
+    for language in args.languages:
+        details = LANGUAGES[language]
         generator_dir = models_root / str(details["generator_dir"])
         output_dir = training_root / language
         output_marker = output_dir / "training-model.json"
@@ -176,6 +178,7 @@ def main() -> int:
         "modelFamily": "Meta MMS VITS",
         "hubRevision": revision,
         "createdUtc": datetime.now(timezone.utc).isoformat(),
+        "languagesSelected": list(args.languages),
         "languages": results,
         "privacy": "Only public model files were downloaded. Personal audio and transcripts were not accessed.",
         "license": "CC-BY-NC-4.0",
@@ -184,7 +187,7 @@ def main() -> int:
         json.dumps(manifest, ensure_ascii=False, indent=2) + "\n",
         encoding="utf-8",
     )
-    log(f"Both local training checkpoints are ready. Manifest: {manifest_path}")
+    log(f"Selected local training checkpoints are ready. Manifest: {manifest_path}")
     return 0
 
 
