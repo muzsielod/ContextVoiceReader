@@ -174,7 +174,7 @@ public sealed class MmsVitsPersonalVoiceService
                 var message =
                     "Automatic quality screening did not approve enough Hungarian recordings. " +
                     "No training was started and no original files were changed. " +
-                    $"Hungarian: {auditCounts["hu"].Included}/{auditCounts["hu"].Total} candidates. "
+                    $"Hungarian: {auditCounts["hu"].Included}/{auditCounts["hu"].Total} candidates. " +
                     "The audit report lists each excluded recording and the reason.";
                 reportLine?.Invoke(message);
                 var summary = message + Environment.NewLine + "Audit report: " + auditReportPath;
