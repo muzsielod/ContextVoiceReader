@@ -4,7 +4,7 @@ A Windows-first, context-aware reading and narration application designed to spe
 
 **Application license:** GPL-2.0-or-later.
 
-## Current milestone: 0.8.0 — automated MMS-VITS personal-voice pipeline
+## Current milestone: 0.9.0 — Hungarian personal-voice adaptation pilot
 
 The failed MOSS v1.5 BF16 CPU LoRA training experiment is retired for the Ryzen 9 6900HX target. Its first actual optimizer step took about 62 minutes and the next step produced a non-finite loss. Its dedicated training runtime and workspace can be removed using the guarded MOSS cleanup action.
 
@@ -21,16 +21,16 @@ The generic English and Hungarian base models have already passed a CPU-only syn
 
 ### One-click personal-voice creation
 
-The **Voice model → Create my English + Hungarian voice models automatically** action runs the local pipeline without requiring manual approval of individual recordings:
+The **Voice model → Create my Hungarian voice model automatically** action runs the first personal-voice pipeline without requiring manual approval of individual recordings:
 
 1. Prepare the public MMS-VITS generator checkpoints and the existing offline Whisper runtime if needed.
-2. Run Whisper large-v3-turbo locally on each source recording and compare its transcript with the exact English or Hungarian prompt.
-3. Apply automatic gates for language detection/confidence, transcript WER/CER, duration, signal level, clipping, silence and WAV validity. The run requires at least 10 accepted recordings in each language. Unsuitable samples are listed with reasons; if either language falls below the threshold, training does not start.
-4. Create derived 16 kHz mono training copies and deterministic 80/20 train/held-out splits. Original 44.1 kHz WAVs and the manifest are read-only.
-5. Download and locally assemble the public VITS discriminator checkpoints with each language's existing generator.
-6. Fine-tune English and Hungarian separately using CPU-only PyTorch, one sample per batch, full precision and eight CPU threads.
-7. Apply a 10-minute training budget per language, a 12-minute hard trainer timeout, and a finite-loss guard. A model is not exported unless training completes at least 10 optimizer steps and the resulting generator can be reloaded for local inference.
-8. Generate held-out sample WAVs from each exported model and run offline Whisper checks on those samples. A failed held-out check is explicitly reported; an exported model remains experimental rather than being labelled validated.
+2. Run Whisper large-v3-turbo locally on each Hungarian source recording and compare its transcript with the exact Hungarian prompt.
+3. Apply automatic gates for language detection/confidence, transcript WER/CER, duration, signal level, clipping, silence and WAV validity. The run requires at least 10 accepted Hungarian recordings. Unsuitable samples are listed with reasons; if Hungarian falls below the threshold, training does not start.
+4. Create derived 16 kHz mono training copies and a deterministic 80/20 train/held-out split. One shared peak-safe gain is computed for the accepted Hungarian set (target peak −3 dBFS, capped at +10 dB) and applied identically to train and held-out copies. Original 44.1 kHz WAVs and the manifest are read-only.
+5. Download and locally assemble only the public Hungarian VITS discriminator checkpoint with the existing Hungarian generator. The reader's generic English and Hungarian base models remain separate and available.
+6. Fine-tune the Hungarian generator using CPU-only PyTorch, one sample per batch, full precision and eight CPU threads.
+7. Apply a 10-minute Hungarian training budget, a 12-minute hard trainer timeout, and a finite-loss guard. A model is not exported unless training completes at least 10 optimizer steps and the resulting generator can be reloaded for local inference.
+8. Generate held-out Hungarian sample WAVs from the exported model and run offline Whisper checks on those samples. A failed held-out check is explicitly reported; an exported model remains experimental rather than being labelled validated.
 
 The training code is based on the MIT-licensed `ylacombe/finetune-hf-vits` project, pinned in the source tree with its license. A pure-Python monotonic-alignment implementation avoids a Cython/Visual C++ build dependency on Windows. The trainer and converter have no model-upload calls or usage telemetry; the training config disables Hub publishing and external trackers.
 
@@ -43,7 +43,7 @@ The training code is based on the MIT-licensed `ylacombe/finetune-hf-vits` proje
 - Run log: `run.log`.
 - Overall report: `automatic-run-report.json`.
 - Source recording audit: `dataset-audit.json`.
-- Per-language model exports: `models\en` and `models\hu`.
+- Hungarian model export: `models\hu`.
 
 The exported folders contain standard local VITS inference checkpoints. They are candidate models for subsequent integration into the reader; the existing main synthesis engine is not silently replaced by this experimental pipeline.
 
@@ -84,7 +84,7 @@ It preserves source WAV recordings under `VoiceData\imports`, language manifests
 - Windows 10/11 x64.
 - .NET 8 SDK for development (not required for the self-contained published app).
 - The Q8 MOSS inference workflow expects approximately 24 GB RAM and about 12 GB free disk space for its model and Whisper assets.
-- The MMS-VITS workflow installs separate private CPU inference and training Python environments, downloads public generator/discriminator weights and runtime packages; the training stage is bounded to 10 minutes per language.
+- The MMS-VITS workflow installs separate private CPU inference and training Python environments, downloads public generator/discriminator weights and runtime packages; the initial Hungarian training stage is bounded to 10 minutes.
 - CPU timings must be measured on the actual PC; published or upstream timings are not performance guarantees.
 
 ## Build and run
@@ -100,13 +100,13 @@ A Windows GitHub Actions build runs on pushes and pull requests. Successful runs
 ## MMS-VITS evaluation and personal-voice workflow
 
 1. Open **Voice model**. The previously completed benchmark and dataset readiness audit can still be rerun independently.
-2. Click **Create my English + Hungarian voice models automatically**. This is the only action needed to start the end-to-end personal-voice pipeline.
-3. The app automatically prepares any missing local runtimes, checks all manifest recordings with offline Whisper, and writes an audit report. It does not ask for per-file approvals.
-4. If at least 10 recordings pass the automated quality/transcript gate in each language, the app creates the local 16 kHz training copies, prepares the discriminator checkpoints, then trains English and Hungarian in separate bounded CPU runs.
+2. Click **Create my Hungarian voice model automatically**. This starts the Hungarian-only personal-voice pilot.
+3. The app automatically prepares any missing local runtimes, checks the Hungarian manifest recordings with offline Whisper, and writes an audit report. It does not ask for per-file approvals.
+4. If at least 10 Hungarian recordings pass the automated quality/transcript gate, the app creates the local 16 kHz training copies with one shared peak-safe gain, prepares the Hungarian discriminator checkpoint, then runs the bounded CPU training job.
 5. The app exports a model only after at least 10 optimizer steps, a finite-loss check and successful local inference loading. It then generates held-out samples and checks them with offline Whisper.
 6. Open the **local results folder** to inspect `automatic-run-report.json`, `dataset-audit.json`, per-language reports, WAV samples and exported model folders.
 
-A successful generic base-model benchmark does not prove that personal-voice training will be fast or successful. The current source set has 22 English and 25 Hungarian recordings, below the public guide's example range of roughly 80–150 recordings per language. The automated gate can exclude more if transcripts or signal quality do not pass. This is guidance, not a hard minimum.
+A successful generic base-model benchmark does not prove that personal-voice training will be fast or successful. The private source set contains 25 Hungarian recordings (about 6 minutes 54 seconds), below the public guide's example range of roughly 80–150 recordings. Two clips exceed the current 20-second training-duration gate and may be excluded; Whisper can exclude further clips for transcript or language-confidence issues. This is guidance, not a hard minimum.
 
 The MMS model license is CC BY-NC 4.0. Use the checkpoints and any derived personal-voice models only for non-commercial purposes. A held-out Whisper check is an automated pronunciation/transcript screen, not proof of naturalness, emotion or speaker similarity; listen to the saved WAVs before treating a candidate as ready.
 
